@@ -18,3 +18,18 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 | Mustard keeps oil in tiny droplets. | OK | Mustard is a common emulsifier for vinaigrettes. Its seed coat has mucilage that stabilizes the droplets. |
 | Heat moves from the outside in, so the yolk cooks last. | OK | Conduction. The yolk is in the center. |
 | Butter sizzles until its water is gone, then milk solids brown and smell nutty. | OK, wording to watch | It is mostly Maillard browning (milk proteins and sugars), with some caramelization. |
+
+## Recipe: Fizzy fluffy pancakes
+| Claim | Status | Notes |
+|---|---|---|
+| Baking soda is a base, and it needs water and an acid to react. | OK | Sodium bicarbonate. It also breaks down with heat alone, but slowly; we leave that out. |
+| Buttermilk contains lactic acid, made by bacteria from milk sugar. | OK | Cultured buttermilk (what stores sell) is fermented by lactic acid bacteria. |
+| Mixing the two bowls makes CO₂ right away; acid + baking soda → CO₂ + water + a salt. | OK | The salt here is sodium lactate. |
+| Over-stirring makes pancakes tough. | OK | It develops gluten. The site says "stretchy" instead of "gluten." |
+| Resting thickens the batter (flour absorbs liquid); "viscous" = flows slowly. | OK | |
+| Baking soda reacts fast, so old batter loses its fizz. | OK, simplified | Soda-only batters lose lift if they sit a long time; cooking within about 15 minutes is the usual advice. |
+| A water drop that sizzles away means the pan is above 212°F. | OK | Boiling point of water at sea level. |
+| Hot gas expands, so the bubbles rise and pop. | OK, simplified | Steam from the batter's water also helps. Left out for simplicity. |
+| Egg and flour set around the bubbles and lock in fluffiness. | OK | Egg proteins coagulate and starch gelatinizes. |
+| Browning = Maillard reaction; proteins + sugars make "hundreds" of flavor molecules. | OK | Hundreds of compounds are commonly cited. Needs a hot, dry surface. |
+| Warm syrup is less viscous. | OK | Viscosity of sugar syrups drops sharply with temperature. |

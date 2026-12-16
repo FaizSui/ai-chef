@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import SplitText from './reactbits/SplitText.jsx';
 import FryingEgg from './FryingEgg.jsx';
+import { linkTo, recipeHref } from '../lib/route.js';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -81,7 +82,7 @@ export default function Hero() {
         <p className="hero-sub">
           Cook real recipes and watch the science happen, one step at a time. Made for curious 6th graders.
         </p>
-        <a className="button" href="#recipes">
+        <a className="button" href={recipeHref('pancakes')} onClick={linkTo('pancakes')}>
           Start cooking
         </a>
       </div>

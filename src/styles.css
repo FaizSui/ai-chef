@@ -113,7 +113,6 @@ a {
 
 .button {
   display: inline-block;
-  margin-top: 32px;
   padding: 16px 28px;
   border-radius: 999px;
   background: var(--yolk);
@@ -125,6 +124,10 @@ a {
 
 .button:hover {
   background: #f5a300;
+}
+
+.hero .button {
+  margin-top: 32px;
 }
 
 .hero-stage {
@@ -249,6 +252,15 @@ a {
   border-bottom: 1px solid var(--rule);
 }
 
+.recipe-row h3 a {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.recipe-row h3 a:hover {
+  text-decoration-color: var(--yolk);
+}
+
 .recipe-row h3 {
   font-size: clamp(1.5rem, 2.4vw, 2rem);
   font-weight: 700;
@@ -308,7 +320,7 @@ a {
     margin-top: 16px;
   }
 
-  .button {
+  .hero .button {
     margin-top: 20px;
   }
 
@@ -351,4 +363,405 @@ a {
 
 section[id] {
   scroll-margin-top: 72px;
+}
+
+/* ---------- shared controls ---------- */
+button.button {
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.text-button {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--slate);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  color: var(--ink);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- recipe page ---------- */
+.recipe {
+  display: grid;
+  grid-template-columns: minmax(240px, 3fr) minmax(0, 8fr);
+  gap: var(--gutter);
+  align-items: start;
+  min-height: 100svh;
+  padding: 104px var(--gutter) 0;
+}
+
+.recipe-side {
+  position: sticky;
+  top: 96px;
+}
+
+.back-link {
+  font-size: 1rem;
+  color: var(--slate);
+  text-underline-offset: 4px;
+}
+
+.back-link:hover {
+  color: var(--ink);
+}
+
+.recipe-name {
+  margin-top: 20px;
+  font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+
+.recipe-meta {
+  margin-top: 12px;
+  font-size: 1rem;
+  color: var(--slate);
+}
+
+.ingredients {
+  margin-top: 32px;
+  border-top: 1px solid var(--rule);
+}
+
+.ingredients summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 0;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ingredients summary::-webkit-details-marker {
+  display: none;
+}
+
+.ingredients-count {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredients ul {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.ingredients label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* Checkboxes are little yolks: an empty ring that fills in when ready. */
+.ingredients input {
+  appearance: none;
+  position: relative;
+  top: 3px;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.ingredients input:checked {
+  background: var(--yolk);
+  border-color: var(--yolk);
+}
+
+.ingredients input:checked + span {
+  color: var(--slate);
+  text-decoration: line-through;
+  text-decoration-color: rgba(26, 34, 48, 0.35);
+}
+
+.recipe-main {
+  padding-bottom: 40px;
+}
+
+.progress {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  transition: background-color 0.3s ease;
+}
+
+.progress .is-done {
+  background: var(--ink);
+}
+
+.progress .is-current {
+  background: var(--yolk);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: minmax(96px, 1.4fr) minmax(0, 6fr);
+  gap: var(--gutter);
+  margin-top: clamp(48px, 8vh, 96px);
+}
+
+.step-count {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.step-num {
+  font-size: clamp(5rem, 11vw, 10rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.8;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-of {
+  margin-top: 14px;
+  font-size: 1rem;
+  color: var(--slate);
+}
+
+.step-body {
+  max-width: 40rem;
+}
+
+.adult-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.adult-note::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--yolk);
+  box-shadow: 0 0 0 4px rgba(255, 178, 26, 0.28);
+}
+
+.step-text {
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin-top: 36px;
+}
+
+.tidbit {
+  margin-top: 40px;
+  overflow: hidden;
+}
+
+.tidbit-inner {
+  padding: 28px 32px;
+  border-radius: 20px;
+  background: var(--albumen);
+}
+
+.tidbit h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.tidbit p {
+  margin-top: 8px;
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+.tidbit details {
+  margin-top: 16px;
+}
+
+.tidbit summary {
+  width: fit-content;
+  font-size: 1rem;
+  color: var(--slate);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tidbit summary::-webkit-details-marker {
+  display: none;
+}
+
+.tidbit details p {
+  font-size: 1.0625rem;
+  color: var(--slate);
+}
+
+/* quiz */
+.options {
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.option {
+  position: relative;
+  width: 100%;
+  padding: 18px 0 18px 36px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  font-family: inherit;
+  font-size: 1.125rem;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.option::before {
+  content: '';
+  position: absolute;
+  top: 23px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  transition: background-color 0.2s ease;
+}
+
+.option:hover::before {
+  background: rgba(255, 178, 26, 0.35);
+}
+
+.option.is-right::before {
+  background: var(--yolk);
+  border-color: var(--yolk);
+}
+
+.option.is-wrong {
+  color: var(--slate);
+  text-decoration: line-through;
+}
+
+.option.is-wrong::before {
+  border-color: var(--slate);
+}
+
+.option:disabled {
+  cursor: default;
+}
+
+.option:disabled:not(.is-right) {
+  color: var(--slate);
+}
+
+.feedback {
+  min-height: 1.5em;
+  margin-top: 20px;
+  max-width: var(--measure);
+}
+
+/* finished */
+.done .step-body {
+  grid-column: 2;
+}
+
+.done-summary {
+  margin-top: 24px;
+  max-width: var(--measure);
+  font-size: 1.25rem;
+}
+
+.done-next {
+  margin-top: 16px;
+  max-width: var(--measure);
+  color: var(--slate);
+}
+
+@media (max-width: 820px) {
+  .recipe {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-top: 84px;
+  }
+
+  .recipe-side {
+    position: static;
+  }
+
+  .step {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 32px;
+  }
+
+  .step-count {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .step-num {
+    font-size: 4.5rem;
+  }
+
+  .done .step-body {
+    grid-column: auto;
+  }
+
+  .tidbit-inner {
+    padding: 22px;
+  }
 }
