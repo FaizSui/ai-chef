@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { useProgress } from '../lib/useProgress.js';
-import { linkTo, recipeHref } from '../lib/route.js';
+import { linkTo, pageHref } from '../lib/route.js';
 
 gsap.registerPlugin(useGSAP);
 
@@ -17,7 +17,7 @@ export default function RecipePage({ recipe }) {
   return (
     <div className="recipe">
       <aside className="recipe-side">
-        <a className="back-link" href={recipeHref(null)} onClick={linkTo(null)}>
+        <a className="back-link" href={pageHref()} onClick={linkTo()}>
           All recipes
         </a>
         <h1 className="recipe-name">{recipe.name}</h1>
@@ -26,6 +26,11 @@ export default function RecipePage({ recipe }) {
           <br />
           {recipe.time}
         </p>
+        {recipe.lab && (
+          <a className="side-lab-link" href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
+            Play the Fizz Lab
+          </a>
+        )}
         <Ingredients items={recipe.ingredients} checked={progress.checked} onChange={(checked) => update({ checked })} />
       </aside>
 
@@ -240,9 +245,12 @@ function Done({ recipe, onRestart }) {
           Along the way you saw an acid and a base react to make a gas, bubbles grow in the heat, and the Maillard
           reaction turn the outside golden brown.
         </p>
-        <p className="done-next">Next up: the Fizz Lab, where you mix baking soda and vinegar yourself. It opens soon.</p>
+        <p className="done-next">Next, try the Fizz Lab: mix baking soda and vinegar yourself and find the perfect amounts.</p>
         <div className="step-actions">
-          <a className="button" href={recipeHref(null)} onClick={linkTo(null)}>
+          <a className="button" href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
+            Open the Fizz Lab
+          </a>
+          <a className="text-button" href={pageHref()} onClick={linkTo()}>
             Back to all recipes
           </a>
           <button type="button" className="text-button" onClick={onRestart}>

@@ -1,20 +1,24 @@
 import { useLenis } from './lib/useLenis.js';
-import { useRecipeId, linkTo, recipeHref } from './lib/route.js';
+import { useRoute, linkTo, pageHref } from './lib/route.js';
 import Hero from './components/Hero.jsx';
 import RecipePage from './components/RecipePage.jsx';
+import FizzLab from './components/FizzLab.jsx';
 import { recipes, findRecipe } from './data/recipes.js';
 
 export default function App() {
   useLenis();
-  const recipe = findRecipe(useRecipeId());
+  const route = useRoute();
+  const recipe = route.kind === 'recipe' ? findRecipe(route.id) : null;
+  const lab = route.kind === 'lab' && route.id === 'fizz';
+  const page = recipe ? <RecipePage key={recipe.id} recipe={recipe} /> : lab ? <FizzLab /> : <Home />;
 
   return (
     <>
       <header className="site-header">
-        <a className="wordmark" href={recipeHref(null)} onClick={linkTo(null)}>
+        <a className="wordmark" href={pageHref()} onClick={linkTo()}>
           AI Chef
         </a>
-        {!recipe && (
+        {!recipe && !lab && (
           <nav aria-label="Main">
             <a href="#recipes">Recipes</a>
             <a href="#about">About</a>
@@ -22,7 +26,7 @@ export default function App() {
         )}
       </header>
 
-      {recipe ? <RecipePage key={recipe.id} recipe={recipe} /> : <Home />}
+      {page}
 
       <footer className="site-footer">
         <p>AI Chef, 2026. Cook with an adult whenever a recipe uses the stove.</p>
@@ -43,7 +47,7 @@ function Home() {
             <li key={r.id} className="recipe-row">
               <h3>
                 {r.steps ? (
-                  <a href={recipeHref(r.id)} onClick={linkTo(r.id)}>
+                  <a href={pageHref('recipe', r.id)} onClick={linkTo('recipe', r.id)}>
                     {r.name}
                   </a>
                 ) : (

@@ -33,3 +33,13 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 | Egg and flour set around the bubbles and lock in fluffiness. | OK | Egg proteins coagulate and starch gelatinizes. |
 | Browning = Maillard reaction; proteins + sugars make "hundreds" of flavor molecules. | OK | Hundreds of compounds are commonly cited. Needs a hot, dry surface. |
 | Warm syrup is less viscous. | OK | Viscosity of sugar syrups drops sharply with temperature. |
+
+## Fizz Lab
+| Claim | Status | Notes |
+|---|---|---|
+| About 4 tablespoons (¼ cup) of vinegar use up 1 teaspoon of baking soda. | OK, rounded | 1 tsp baking soda ≈ 4.6 g ≈ 0.055 mol NaHCO₃. 5% vinegar ≈ 0.83 mol/L acetic acid, so 0.055 mol needs ≈ 66 mL ≈ 4½ tbsp. Rounded down to 4 so the numbers stay simple. |
+| Each teaspoon that reacts makes about 1.3 liters of carbon dioxide. | **Check** | 0.055 mol × 24.5 L/mol (room temperature) ≈ 1.35 L. Some CO₂ dissolves in the liquid, so a real glass makes a little less. The site says "roughly." |
+| The fizzing is fast at first, then slows down. | OK | The simulation's timing is illustrative, not measured. |
+| Leftover baking soda tastes bitter and a little soapy. | OK | A common cause of "soapy" baked goods is too much baking soda. |
+| Extra acid makes food taste sour. | OK | |
+| After the reaction, the liquid left in the glass is mostly water with a dissolved salt (sodium acetate). | Not on the site | The glass still shows liquid after "Vinegar left" reaches 0. A future "Tell me more" could explain this. |

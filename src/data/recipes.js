@@ -8,6 +8,7 @@ export const recipes = [
     subject: 'Chemistry',
     makes: 'About 8 pancakes',
     time: '25 minutes',
+    lab: 'fizz',
     ingredients: [
       '1 cup all-purpose flour',
       '1 tablespoon sugar',

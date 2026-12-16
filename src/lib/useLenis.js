@@ -13,6 +13,13 @@ export function scrollToTop() {
   else window.scrollTo(0, 0);
 }
 
+// Scroll an element into view, just below the fixed header.
+export function scrollToElement(el) {
+  if (!el) return;
+  if (lenis) lenis.scrollTo(el, { offset: -72 });
+  else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 72 });
+}
+
 // Smooth scrolling for the whole page. GSAP's clock drives Lenis so that
 // scroll-linked animations (ScrollTrigger) and the scroll stay in sync.
 export function useLenis() {
