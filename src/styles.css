@@ -245,7 +245,7 @@ a {
 
 .recipe-row {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 7rem;
   gap: 8px var(--gutter);
   align-items: baseline;
   padding: 28px 0;
@@ -275,6 +275,7 @@ a {
 }
 
 .recipe-subject {
+  justify-self: end;
   font-size: 0.875rem;
   color: var(--slate);
 }
@@ -1045,12 +1046,142 @@ button.button:disabled {
   }
 }
 
-.side-lab-link {
+/* ---------- yolks (progress) ---------- */
+.yolk {
   display: inline-block;
-  margin-top: 16px;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid rgba(26, 34, 48, 0.45);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.yolk.is-earned {
+  border-color: transparent;
+  background: radial-gradient(circle at 36% 32%, #fff6d6 0 12%, #ffd66b 22%, var(--yolk) 58%, #ee8f00 100%);
+}
+
+.yolk-sm {
+  width: 14px;
+  height: 14px;
+}
+
+.yolk-lg {
+  width: 34px;
+  height: 34px;
+  border-width: 2px;
+}
+
+.yolk-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yolk-lg + .yolk-lg {
+  margin-left: 4px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.yolk-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.goals {
+  margin-top: 28px;
+}
+
+.goals-title {
   font-size: 1rem;
   font-weight: 650;
+}
+
+.goals ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 1rem;
+  color: var(--slate);
+}
+
+.goals li .yolk {
+  position: relative;
+  top: 2px;
+}
+
+.goals li.is-earned {
+  color: var(--ink);
+}
+
+.goals a {
+  color: inherit;
   text-decoration-color: var(--yolk);
   text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+  text-underline-offset: 4px;
+}
+
+.done-yolks {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+  font-size: 1rem;
+  color: var(--slate);
+}
+
+.lab-earned {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.lab-earned .yolk {
+  position: relative;
+  top: 2px;
+}
+
+.lab-earned a {
+  font-weight: 400;
+  text-underline-offset: 4px;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px 32px;
+}
+
+.site-footer .text-button {
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 820px) {
+  .header-right {
+    gap: 18px;
+  }
+
+  .site-header nav {
+    gap: 18px;
+  }
 }

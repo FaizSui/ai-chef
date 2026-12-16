@@ -9,6 +9,11 @@ export const recipes = [
     makes: 'About 8 pancakes',
     time: '25 minutes',
     lab: 'fizz',
+    goals: [
+      { id: 'cooked', text: 'Cook all 8 steps' },
+      { id: 'quiz', text: 'Get the quiz question right' },
+      { id: 'lab', text: 'Find the perfect mix in the Fizz Lab' },
+    ],
     ingredients: [
       '1 cup all-purpose flour',
       '1 tablespoon sugar',

@@ -4,6 +4,11 @@ import Hero from './components/Hero.jsx';
 import RecipePage from './components/RecipePage.jsx';
 import FizzLab from './components/FizzLab.jsx';
 import { recipes, findRecipe } from './data/recipes.js';
+import { useYolks, earnedFor, clearAllProgress } from './lib/yolks.js';
+import { Yolk, YolkRow } from './components/Yolk.jsx';
+
+const playable = recipes.filter((r) => r.goals);
+const TOTAL_YOLKS = playable.reduce((n, r) => n + r.goals.length, 0);
 
 export default function App() {
   useLenis();
@@ -18,24 +23,50 @@ export default function App() {
         <a className="wordmark" href={pageHref()} onClick={linkTo()}>
           AI Chef
         </a>
-        {!recipe && !lab && (
-          <nav aria-label="Main">
-            <a href="#recipes">Recipes</a>
-            <a href="#about">About</a>
-          </nav>
-        )}
+        <div className="header-right">
+          {!recipe && !lab && (
+            <nav aria-label="Main">
+              <a href="#recipes">Recipes</a>
+              <a href="#about">About</a>
+            </nav>
+          )}
+          <YolkCount />
+        </div>
       </header>
 
       {page}
 
       <footer className="site-footer">
         <p>AI Chef, 2026. Cook with an adult whenever a recipe uses the stove.</p>
+        <button type="button" className="text-button" onClick={clearProgress}>
+          Clear my progress
+        </button>
       </footer>
     </>
   );
 }
 
+function YolkCount() {
+  const yolks = useYolks();
+  const earned = playable.reduce((n, r) => n + earnedFor(yolks, r).filter(Boolean).length, 0);
+  return (
+    <span className="yolk-count" aria-label={`${earned} of ${TOTAL_YOLKS} yolks earned`}>
+      <Yolk earned={earned > 0} size="sm" />
+      <span aria-hidden="true">
+        {earned} of {TOTAL_YOLKS}
+      </span>
+    </span>
+  );
+}
+
+function clearProgress() {
+  if (!window.confirm('Clear all yolks and saved recipe steps in this browser?')) return;
+  clearAllProgress();
+  window.location.reload();
+}
+
 function Home() {
+  const yolks = useYolks();
   return (
     <main id="top">
       <Hero />
@@ -55,7 +86,9 @@ function Home() {
                 )}
               </h3>
               <p>{r.see}</p>
-              <span className="recipe-subject">{r.steps ? 'Ready to cook' : 'Coming soon'}</span>
+              <span className="recipe-subject">
+                {r.goals ? <YolkRow earned={earnedFor(yolks, r)} size="sm" /> : 'Coming soon'}
+              </span>
             </li>
           ))}
         </ul>

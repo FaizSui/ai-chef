@@ -3,6 +3,8 @@ import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { useProgress } from '../lib/useProgress.js';
 import { linkTo, pageHref } from '../lib/route.js';
+import { useYolks, awardYolk, earnedFor } from '../lib/yolks.js';
+import { Yolk, YolkRow } from './Yolk.jsx';
 
 gsap.registerPlugin(useGSAP);
 
@@ -26,11 +28,7 @@ export default function RecipePage({ recipe }) {
           <br />
           {recipe.time}
         </p>
-        {recipe.lab && (
-          <a className="side-lab-link" href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
-            Play the Fizz Lab
-          </a>
-        )}
+        <Goals recipe={recipe} />
         <Ingredients items={recipe.ingredients} checked={progress.checked} onChange={(checked) => update({ checked })} />
       </aside>
 
@@ -50,7 +48,11 @@ export default function RecipePage({ recipe }) {
             revealed={revealed}
             onReveal={() => update({ revealed: true })}
             onNext={() =>
-              step + 1 < total ? update({ step: step + 1, revealed: false }) : update({ phase: 'quiz' })
+              {
+              if (step + 1 < total) return update({ step: step + 1, revealed: false });
+              awardYolk(recipe.id, 'cooked');
+              return update({ phase: 'quiz' });
+            }
             }
             onBack={step > 0 ? () => update({ step: step - 1, revealed: true }) : null}
           />
@@ -60,7 +62,10 @@ export default function RecipePage({ recipe }) {
           <Quiz
             quiz={recipe.quiz}
             answer={progress.answer}
-            onAnswer={(answer) => update({ answer })}
+            onAnswer={(answer) => {
+              if (recipe.quiz.options[answer].correct) awardYolk(recipe.id, 'quiz');
+              update({ answer });
+            }}
             onFinish={() => update({ phase: 'done' })}
             onBack={() => update({ phase: 'cook', step: total - 1, revealed: true })}
           />
@@ -225,8 +230,38 @@ function Quiz({ quiz, answer, onAnswer, onFinish, onBack }) {
   );
 }
 
+function Goals({ recipe }) {
+  const earned = earnedFor(useYolks(), recipe);
+  return (
+    <section className="goals" aria-labelledby="goals-title">
+      <h2 id="goals-title" className="goals-title">
+        Earn {recipe.goals.length} yolks
+      </h2>
+      <ul>
+        {recipe.goals.map((g, i) => (
+          <li key={g.id} className={earned[i] ? 'is-earned' : ''}>
+            <Yolk earned={earned[i]} size="sm" />
+            <span>
+              {g.id === 'lab' ? (
+                <a href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
+                  {g.text}
+                </a>
+              ) : (
+                g.text
+              )}
+              {earned[i] && <span className="visually-hidden"> (earned)</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Done({ recipe, onRestart }) {
   const root = useRef(null);
+  const earned = earnedFor(useYolks(), recipe);
+  const labDone = earned[recipe.goals.findIndex((g) => g.id === 'lab')];
 
   useGSAP(
     () => {
@@ -241,16 +276,28 @@ function Done({ recipe, onRestart }) {
         <h2 className="step-text" tabIndex={-1}>
           You made {recipe.name.toLowerCase()}.
         </h2>
+        <p className="done-yolks">
+          <YolkRow earned={earned} size="lg" />
+          <span>
+            {earned.filter(Boolean).length} of {earned.length} yolks
+          </span>
+        </p>
         <p className="done-summary">
           Along the way you saw an acid and a base react to make a gas, bubbles grow in the heat, and the Maillard
           reaction turn the outside golden brown.
         </p>
-        <p className="done-next">Next, try the Fizz Lab: mix baking soda and vinegar yourself and find the perfect amounts.</p>
+        {!labDone && (
+          <p className="done-next">
+            For the last yolk, open the Fizz Lab: mix baking soda and vinegar yourself and find the perfect amounts.
+          </p>
+        )}
         <div className="step-actions">
-          <a className="button" href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
-            Open the Fizz Lab
-          </a>
-          <a className="text-button" href={pageHref()} onClick={linkTo()}>
+          {!labDone && (
+            <a className="button" href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
+              Open the Fizz Lab
+            </a>
+          )}
+          <a className={labDone ? 'button' : 'text-button'} href={pageHref()} onClick={linkTo()}>
             Back to all recipes
           </a>
           <button type="button" className="text-button" onClick={onRestart}>

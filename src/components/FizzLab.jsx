@@ -4,6 +4,11 @@ import { useGSAP } from '@gsap/react';
 import FizzGlass from './FizzGlass.jsx';
 import { linkTo, pageHref } from '../lib/route.js';
 import { scrollToElement } from '../lib/useLenis.js';
+import { awardYolk } from '../lib/yolks.js';
+import { recipes } from '../data/recipes.js';
+import { Yolk } from './Yolk.jsx';
+
+const RECIPE = recipes.find((r) => r.lab === 'fizz');
 import { SODA, VINEGAR, predictions, outcomeFor, explain, formatTsp, formatTbsp } from '../data/fizz.js';
 
 gsap.registerPlugin(useGSAP);
@@ -114,6 +119,17 @@ export default function FizzLab() {
                   ? 'That’s what happened.'
                   : 'That’s not what happened this time. Look at what’s left in the glass.'}
               </p>
+              {outcome === 'balanced' && (
+                <p className="lab-earned">
+                  <Yolk earned size="sm" pop />
+                  <span>
+                    You earned the Fizz Lab yolk.{' '}
+                    <a href={pageHref('recipe', RECIPE.id)} onClick={linkTo('recipe', RECIPE.id)}>
+                      Back to {RECIPE.name.toLowerCase()}
+                    </a>
+                  </span>
+                </p>
+              )}
               <details>
                 <summary>How do I get a perfect match?</summary>
                 <p>
@@ -131,7 +147,10 @@ export default function FizzLab() {
         </div>
 
       <div className="fizz-col">
-          <FizzGlass soda={soda} vinegar={vinegar} pourKey={pourKey} onSettled={() => setSettled(true)} />
+          <FizzGlass soda={soda} vinegar={vinegar} pourKey={pourKey} onSettled={() => {
+              if (outcome === 'balanced') awardYolk(RECIPE.id, 'lab');
+              setSettled(true);
+            }} />
       </div>
     </main>
   );
