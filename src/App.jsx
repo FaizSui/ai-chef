@@ -4,8 +4,10 @@ import Hero from './components/Hero.jsx';
 import RecipePage from './components/RecipePage.jsx';
 import FizzLab from './components/FizzLab.jsx';
 import ShakerLab from './components/ShakerLab.jsx';
+import EggHeatLab from './components/EggHeatLab.jsx';
+import ButterLab from './components/ButterLab.jsx';
 
-const LABS = { fizz: FizzLab, shaker: ShakerLab };
+const LABS = { fizz: FizzLab, shaker: ShakerLab, 'egg-heat': EggHeatLab, butter: ButterLab };
 import { recipes, findRecipe } from './data/recipes.js';
 import { useYolks, earnedFor, clearAllProgress } from './lib/yolks.js';
 import { Yolk, YolkRow } from './components/Yolk.jsx';

@@ -70,7 +70,7 @@ export default function ShakerLab() {
   );
 
   return (
-    <main className="lab lab-shaker">
+    <main className="lab lab-split lab-shaker">
       <div className="lab-intro">
         <a className="back-link" href={pageHref('recipe', RECIPE.id)} onClick={linkTo('recipe', RECIPE.id)}>
           {RECIPE.name}

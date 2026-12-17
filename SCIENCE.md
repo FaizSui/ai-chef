@@ -66,3 +66,42 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 |---|---|---|
 | Plain jar comes apart in about 30 seconds; mustard + a good shake keeps it mostly mixed for 10 minutes. | Illustrative | The model in `src/data/shaker.js` is a cartoon tuned so the comparisons come out right (bigger droplets rise faster, merging without an emulsifier, honey and mustard thicken). The clock is sped up. Not a measured simulation. |
 | A quick shake leaves big droplets that float up fast, even with mustard. | OK | Droplet size depends on how much energy goes into mixing. |
+
+## Recipe: Perfect boiled eggs
+| Claim | Status | Notes |
+|---|---|---|
+| Water boils at 212°F; turning the burner up doesn't make boiling water hotter. | OK | At sea level. Extra heat goes into evaporation (latent heat). |
+| Heat moves from hotter to colder; passing it layer to layer is conduction. | OK | |
+| Gentle bubbles cook as well as hard boiling and crack fewer eggs. | OK | Same temperature; less agitation. |
+| 7 minutes for a runny yolk, 11 for hard (fridge-cold large egg into boiling water). | OK | Typical guidance is 6–7 min jammy, 9–12 min hard. |
+| An egg twice as wide needs about four times as long. | OK | Conduction time scales with size squared (Fourier number). |
+| There's no "cold" flowing in; heat flows out. | OK | |
+| A metal spoon feels colder than wood at the same temperature. | OK | Higher thermal conductivity. |
+| Carryover cooking: the hot outside keeps heating the inside after the egg leaves the pot. | OK | |
+| Heat makes egg-white proteins unfold and tangle; it can't be undone, so scientists count it as a chemical change. | OK, wording to watch | Denaturation plus new cross-links. Many middle-school curricula list cooking an egg as a chemical change; some chemists call denaturation physical. The site keeps the common classroom framing. |
+| A gray-green ring forms when a hard egg overcooks: iron from the yolk + sulfur from the white. | OK | Ferrous sulfide. Harmless. |
+
+## Egg Heat Lab
+| Claim | Status | Notes |
+|---|---|---|
+| Heat conducts from shell to center; the center heats last. | OK | `src/data/eggheat.js` solves heat conduction in a sphere of the same volume as the egg, with diffusivity 1.5×10⁻⁷ m²/s and the surface held at 212°F. Real egg diffusivity is about 1.3–1.5×10⁻⁷. |
+| White counted as set once the white next to the yolk reaches 160°F; yolk thick from 149°F, firm from 158°F. | **Check** | Egg proteins set over a range (white about 140–180°F, yolk about 149–158°F). These cutoffs are simplified and tuned so a large egg comes out runny at about 6–7½ minutes and hard at about 9½, which matches common cooking times. |
+| Overcooking (yolk surface above 194°F for over 2½ minutes) gives the green ring. | Illustrative | The real cause is time at high temperature; the exact cutoff is made up. |
+
+## Recipe: Brown-butter crispy rice treats
+| Claim | Status | Notes |
+|---|---|---|
+| Puffed rice: heat turned water in the grain into steam, which puffed it up. | OK, simplified | Commercial crisped rice is cooked, dried and oven-puffed. |
+| Butter is about 80% fat, 16% water and a little milk solids. | OK | US butter is at least 80% fat; water is typically 16–18%. |
+| The sizzle is water boiling off; while there's water, butter stays near 212°F. | OK | Latent heat of vaporization. |
+| Quiet means the water is gone; then the temperature climbs and browning starts. | OK | |
+| Brown butter's color and nutty smell come from the Maillard reaction of milk proteins and sugars. | OK | Mostly Maillard, with some caramelization. |
+| Hot pot keeps cooking the butter after you take it off. | OK | Carryover. |
+| Marshmallows are sugar, air and gelatin; heat softens gelatin, cooling sets it again (physical change). | OK | Gelatin gels are thermoreversible. |
+| Gelatin comes from animals; some marshmallows use plant gels. | OK | |
+
+## Butter Lab
+| Claim | Status | Notes |
+|---|---|---|
+| Temperature stays at 212°F while the water boils off, then climbs. | OK | The key physics; shown on the live graph. |
+| Stages (melting, sizzling, quiet, golden, brown, burnt) and their timing. | Illustrative | `src/data/butter.js` is a tuned cartoon: pan heat, water boil-off, browning faster at higher temperature, and carryover from the hot pan. Browning happens in the model around 270–300°F, in line with common descriptions. On medium heat it browns at about 7 minutes, which matches typical recipes. |

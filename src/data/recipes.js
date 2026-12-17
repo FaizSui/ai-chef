@@ -201,12 +201,182 @@ export const recipes = [
     name: 'Perfect boiled eggs',
     see: 'Heat moves from the outside in, so the yolk is always the last part to cook.',
     subject: 'Physics',
+    makes: '4 eggs',
+    time: '20 minutes',
+    lab: 'egg-heat',
+    labName: 'Egg Heat Lab',
+    labPitch: 'watch heat move into an egg and take it out with a firm white and a runny yolk.',
+    summary:
+      'Along the way you saw heat travel from the water to the middle of the egg, the white set for good, and ice water stop the cooking.',
+    goals: [
+      { id: 'cooked', text: 'Cook all 7 steps' },
+      { id: 'quiz', text: 'Get the quiz question right' },
+      { id: 'lab', text: 'Get a runny yolk in the Egg Heat Lab' },
+    ],
+    ingredients: ['4 eggs, straight from the fridge', 'Water', 'A bowl of ice and cold water', 'Salt and pepper'],
+    steps: [
+      {
+        text: 'Fill a pot with enough water to cover the eggs by about an inch. Bring it to a boil.',
+        adult: true,
+        tidbit:
+          'Water boils at 212°F. Once it’s boiling, turning the burner up won’t make it any hotter. It just boils away faster.',
+        more: 'The extra heat goes into turning water into steam. That’s why “boiling” is such a reliable cooking temperature: it’s the same every time.',
+      },
+      {
+        text: 'Turn the heat down so the water bubbles gently. Use a big spoon to lower the eggs in one at a time.',
+        adult: true,
+        tidbit:
+          'Heat always moves from hotter things to colder things. Right now it’s flowing from the water into the cold shell, then into the white.',
+        more: 'Passing heat from one layer to the next by touch is called conduction. Gentle bubbles cook just as well as wild ones, because the water is 212°F either way, and they bump the eggs around less, so fewer crack.',
+      },
+      {
+        text: 'Set a timer: 7 minutes for a runny yolk, 11 minutes for a hard yolk.',
+        tidbit:
+          'The outside of the egg heats up first. The yolk sits in the middle, farthest from the water, so it’s the last part to cook.',
+        more: 'A bigger egg takes longer because the heat has farther to travel. An egg twice as wide would need about four times as long.',
+      },
+      {
+        text: 'While the eggs cook, fill a bowl with ice and cold water.',
+        tidbit:
+          'Ice water will pull heat out of the eggs. There’s no such thing as “cold” moving in. It’s always heat moving out of the warmer thing.',
+        more: 'That’s also why a metal spoon feels colder than a wooden one at the same temperature: metal pulls heat out of your fingers faster.',
+      },
+      {
+        text: 'When the timer rings, move the eggs into the ice water with the spoon. Leave them for 5 minutes.',
+        adult: true,
+        tidbit:
+          'Even out of the pot, the hot outside of the egg keeps passing heat inward for a little while. The ice water stops that, so the yolk stays the way you timed it.',
+        more: 'Cooks call this carryover cooking. It happens to roasts, cookies and pancakes too.',
+      },
+      {
+        text: 'Tap each egg all over on the counter and peel it under cold running water.',
+        tidbit:
+          'The clear white turned solid white. Heat made its proteins unfold and tangle together into a net, and they can’t untangle again.',
+        more: 'Because you can’t undo it, scientists count cooking an egg as a chemical change. Cooling it down won’t turn it back into a raw egg.',
+      },
+      {
+        text: 'Cut an egg in half and look at the yolk. Sprinkle with salt and pepper and eat.',
+        tidbit:
+          'A runny yolk means the middle never got hot enough to set. A firm, pale yolk means the heat made it all the way to the center.',
+        more: 'If a hard egg cooks too long, a gray-green ring forms around the yolk. Iron from the yolk and sulfur from the white react. It’s safe to eat, just not pretty.',
+      },
+    ],
+    quiz: {
+      question: 'Why is the yolk the last part of the egg to cook?',
+      options: [
+        {
+          text: 'It’s the farthest from the hot water, so heat takes longest to reach it.',
+          correct: true,
+          feedback: 'Exactly. Heat moves in from the outside, layer by layer, so the middle heats up last.',
+        },
+        {
+          text: 'Cold from the fridge hides inside the yolk.',
+          feedback: 'Not quite. Cold doesn’t move around. Heat does, and it has to travel all the way in from the water.',
+        },
+        {
+          text: 'The yolk is made of fat, and fat can’t get hot.',
+          feedback: 'Not quite. Fat can get very hot (think of frying oil). The yolk is just in the middle, so heat reaches it last.',
+        },
+      ],
+    },
   },
   {
     id: 'brown-butter',
     name: 'Brown-butter crispy rice treats',
     see: 'Butter sizzles until its water is gone, then its milk solids turn golden brown and smell nutty.',
     subject: 'Chemistry',
+    makes: '16 squares',
+    time: '20 minutes, plus 30 to cool',
+    lab: 'butter',
+    labName: 'Butter Lab',
+    labPitch: 'brown butter on a virtual stove and take it off the heat before it burns.',
+    summary:
+      'Along the way you saw butter’s water boil off at 212°F, its milk solids brown in the Maillard reaction, and melted marshmallow set as it cooled.',
+    goals: [
+      { id: 'cooked', text: 'Cook all 8 steps' },
+      { id: 'quiz', text: 'Get the quiz question right' },
+      { id: 'lab', text: 'Brown the butter without burning it in the Butter Lab' },
+    ],
+    ingredients: [
+      '1 stick (8 tablespoons) butter, plus a little for the pan',
+      '1 bag (10 ounces) mini marshmallows',
+      '6 cups crispy rice cereal',
+      'A pinch of salt',
+      'An 8-by-8-inch pan',
+    ],
+    steps: [
+      {
+        text: 'Rub a little butter inside the pan. Measure the cereal into a big bowl so it’s ready.',
+        tidbit:
+          'Each piece of puffed rice is mostly air. Heat turned the water inside the rice grain into steam, and the steam puffed it up.',
+        more: 'Popcorn works the same way, just with a bigger pop.',
+      },
+      {
+        text: 'Cut the butter into pieces and put it in a large pot over medium heat.',
+        adult: true,
+        tidbit:
+          'Butter isn’t just fat. It’s about 80% fat, about 16% water, and a tiny bit of milk solids: proteins and sugar from the milk.',
+        more: 'Each of those three parts is about to do something different. Watch for it.',
+      },
+      {
+        text: 'Let the butter melt, then keep cooking. Stir as it foams and sizzles.',
+        adult: true,
+        tidbit:
+          'The sizzling is the water boiling off as steam. While there’s still water, the butter stays stuck near 212°F, the temperature where water boils.',
+        more: 'The heat from the burner goes into turning water into steam instead of making the butter hotter. That’s why butter can’t brown while it’s still sizzling.',
+      },
+      {
+        text: 'Keep stirring. When the sizzling gets quiet, watch the bottom of the pot closely.',
+        adult: true,
+        tidbit:
+          'Quiet means the water is gone. Now nothing holds the temperature at 212°F, so it climbs fast, hot enough for browning.',
+        more: 'From here, things happen in seconds, not minutes. Don’t walk away.',
+      },
+      {
+        text: 'When the specks on the bottom turn golden brown and it smells nutty, take the pot off the heat.',
+        adult: true,
+        tidbit:
+          'The milk proteins and sugars are browning in the Maillard reaction, the same one that browned the pancakes. It makes new, nutty-smelling flavor molecules.',
+        more: 'The hot pot keeps cooking the butter for a few seconds after you take it off, so stop just before it looks perfect. Brown can turn to burnt black very quickly.',
+      },
+      {
+        text: 'Turn the heat to low, put the pot back, and stir in the marshmallows and salt until they melt.',
+        adult: true,
+        tidbit:
+          'Marshmallows are sugar, air and gelatin. Heat softens the gelatin, the stuff that holds a marshmallow’s shape, so it melts into sticky goo.',
+        more: 'Gelatin is a protein that comes from animals. Some marshmallows use a plant-based gel instead.',
+      },
+      {
+        text: 'Take the pot off the heat and stir in the cereal until every piece is coated.',
+        tidbit:
+          'The warm marshmallow coats each piece of cereal. As it cools, the gelatin firms up again and glues everything together.',
+        more: 'Melting and setting gelatin can be undone again and again: warm it and it melts, cool it and it sets. That’s a physical change.',
+      },
+      {
+        text: 'Press the mix into the pan with a buttered spatula. Let it cool for 30 minutes, then cut into squares.',
+        tidbit:
+          'You can undo the marshmallow setting by warming it up, but you can never undo the browning. The Maillard reaction is a chemical change.',
+        more: 'Compare that to the boiled eggs: cooked egg white can’t go back to raw either.',
+      },
+    ],
+    quiz: {
+      question: 'Why did the butter stop sizzling right before it started to brown?',
+      options: [
+        {
+          text: 'The pot cooled down, so the butter stopped cooking.',
+          feedback: 'Not quite. The pot was still hot. The sizzle stopped for a different reason.',
+        },
+        {
+          text: 'The water boiled away, so the temperature could climb above 212°F.',
+          correct: true,
+          feedback: 'Exactly. While water is boiling, butter stays near 212°F. Once the water is gone, it gets hot enough to brown.',
+        },
+        {
+          text: 'The fat in the butter got used up.',
+          feedback: 'Not quite. The fat is still all there. It was the water that boiled off as steam.',
+        },
+      ],
+    },
   },
 ];
 
