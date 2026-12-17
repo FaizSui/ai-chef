@@ -1,0 +1,65 @@
+# Reference board: the quality bar
+
+Collected Dec 17, 2026. These set the bar for the AI Chef rebuild. Every scene we make gets compared side by side with the reference it's based on.
+
+**How to use this:** open each link on your laptop *and* your phone. For each one, note two things: does it feel like the quality we want, and does it run smoothly on your hardware? Then pick your favorites in each section.
+
+License key: **MIT** = we can reuse the code, with credit. **No license** = we can study how it works, but can't copy the code.
+
+---
+
+## 1. Overall feel: what a "game, not a website" looks like
+
+These are about mood, polish and how they feel to play, not about cooking.
+
+| Reference | What to look at |
+|---|---|
+| [Messenger by Abeto](https://messenger.abeto.co/) | A cozy, stylized 3D browser game built with three.js that runs on phones. Soft lighting, a limited palette, and everything reacts when you touch it. Probably the closest feel to what a 6th grader would love. |
+| [Coastal World](https://coastalworld.com/) | Awwwards Site of the Month (Aug 2022). A 3D world with quests and collectibles, the same idea as our yolks done at full polish. |
+| [Bruno Simon's portfolio](https://bruno-simon.com/) | A famous three.js site you drive around in a toy car. Physics on everything, playful and tactile. A good bar for interactions that feel good. |
+| [PhET: Reactants, Products and Leftovers](https://phet.colorado.edu/en/simulations/reactants-products-and-leftovers) | The education baseline. It teaches the same idea as our Fizz Lab (leftover reactants). Strong teaching design, plain visuals. **We should teach at least this well and look far better.** |
+
+## 2. Glass and liquid (pancake fizz glass, dressing jar)
+
+| Reference | What to look at | Reuse |
+|---|---|---|
+| [WebGL Water by Evan Wallace](https://madebyevan.com/webgl-water/) | The classic: a pool with refraction, reflections and caustics (the light patterns on the bottom). Drag on the water to make ripples. | No license (study only) |
+| [three.js: physical transmission](https://threejs.org/examples/webgl_materials_physical_transmission.html) | Built-in three.js glass that bends light. This is the base material our glass and jar would use. | MIT |
+| [drei MeshTransmissionMaterial](https://drei.docs.pmnd.rs/shaders/mesh-transmission-material) | A richer glass/jelly material for React Three Fiber: thickness, color tint, blur. The likely choice for the jar and glass. | MIT |
+
+## 3. Droplets that merge (dressing: oil droplets coming back together)
+
+| Reference | What to look at | Reuse |
+|---|---|---|
+| [Codrops: Interactive Bubble Metaballs](https://tympanus.net/Tutorials/InteractiveBubbleMetaballs/) ([tutorial](https://tympanus.net/codrops/2025/06/09/how-to-create-interactive-droplet-like-metaballs-with-three-js-and-glsl/)) | Glossy droplets that stretch and fuse as you move the mouse. This is what oil droplets merging in the dressing could look like. | No license (study only) |
+| [three.js: marching cubes](https://threejs.org/examples/webgl_marchingcubes.html) | Blobs that melt into each other in real 3D, with a choice of materials. Can sit inside a jar. | MIT |
+
+## 4. Real fluid (brown butter swirling in the pan)
+
+| Reference | What to look at | Reuse |
+|---|---|---|
+| [WebGL Fluid Simulation by Pavel Dobryakov](https://paveldogreat.github.io/WebGL-Fluid-Simulation/) | Drag to swirl glowing fluid. Real fluid physics (Navier-Stokes) on the GPU, and it runs on phones. 17k stars. Imagine it in butter colors, pushed around by a spoon. | MIT |
+| [WebGPU-Ocean](https://webgpu-ocean.netlify.app/) ([code](https://github.com/matsuoka-601/WebGPU-Ocean)) | 100,000 real water particles sloshing in a box, rendered as smooth liquid. Stunning for pouring and shaking. **Risk:** needs WebGPU, which may not run on every school laptop. | MIT |
+| [three.js: GPGPU water](https://threejs.org/examples/webgl_gpgpu_water.html) | Water surface physics computed on the GPU, ripples you make with the mouse. A cheaper, very compatible way to get liquid surfaces. | MIT |
+
+## 5. Heat, steam and bubbles (eggs in the pot, pancake bubbles)
+
+| Reference | What to look at | Reuse |
+|---|---|---|
+| [Ramen Pot Mastery](https://ramen-pot.vercel.app/) | A pot on a flame with real-time fire and steam shaders. The closest thing to our boiling-egg pot. | Check before reusing |
+| [three.js GPUComputationRenderer](https://threejs.org/docs/pages/GPUComputationRenderer.html) | The tool for running heat spreading on the GPU, so the egg cross-section can glow as heat moves inward. Our heat math already exists; this makes it look good. | MIT |
+
+---
+
+## The stack these point to
+
+- **[three.js](https://github.com/mrdoob/three.js)** (MIT) with **[React Three Fiber](https://github.com/pmndrs/react-three-fiber)** and **[drei](https://github.com/pmndrs/drei)** (MIT): 3D scenes, glass, lighting.
+- **[@react-three/rapier](https://github.com/pmndrs/react-three-rapier)** (Apache-2.0): physics for pouring, shaking and collisions.
+- **[pmndrs/postprocessing](https://github.com/pmndrs/postprocessing)** (Zlib): bloom, depth of field, color grading.
+- **[WebGL Fluid Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation)** (MIT): the butter.
+- Optional, only if it runs on school hardware: **[WebGPU-Ocean](https://github.com/matsuoka-601/WebGPU-Ocean)** (MIT) for real particle liquid.
+
+## Open questions to settle by testing, not guessing
+
+1. **School laptops.** Which of these run smoothly on a cheap Chromebook? That decides whether WebGPU-Ocean is allowed or whether we stay on WebGL.
+2. **Stylized or realistic?** Messenger is soft and stylized; WebGL Water and WebGPU-Ocean are realistic. Mixing the two usually looks wrong, so we pick one.
