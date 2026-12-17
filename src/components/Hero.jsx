@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -15,8 +15,12 @@ const SET_F = 180; // egg white is firm and opaque
 
 const stageFor = (f) => (f >= SET_F ? 2 : f >= SETTING_F ? 1 : 0);
 
+const HEADLINE = "What's really happening in the pan?";
+
 export default function Hero() {
   const root = useRef(null);
+  // The word-by-word reveal is skipped for people who ask for less motion.
+  const [still] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const temp = useRef(null);
 
   useGSAP(
@@ -68,17 +72,25 @@ export default function Hero() {
   return (
     <section className="hero" ref={root} data-stage="0" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <SplitText
-          tag="h1"
-          className="hero-title"
-          text="What's really happening in the pan?"
-          splitType="words"
-          trigger="load"
-          mask
-          delay={70}
-          duration={1.1}
-          textAlign="left"
-        />
+        {still ? (
+          <h1 id="hero-title" className="hero-title">
+            {HEADLINE}
+          </h1>
+        ) : (
+          <div id="hero-title">
+            <SplitText
+              tag="h1"
+              className="hero-title"
+              text={HEADLINE}
+              splitType="words"
+              trigger="load"
+              mask
+              delay={70}
+              duration={1.1}
+              textAlign="left"
+            />
+          </div>
+        )}
         <p className="hero-sub">
           Cook real recipes and watch the science happen, one step at a time. Made for curious 6th graders.
         </p>

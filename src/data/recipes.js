@@ -122,7 +122,7 @@ export const recipes = [
       '1 tablespoon vinegar or lemon juice',
       'A pinch of salt',
       '3 tablespoons olive oil',
-      '1 teaspoon mustard (Dijon works best)',
+      '1 teaspoon Dijon or whole-grain mustard (yellow mustard doesn’t hold as well)',
       '1 teaspoon honey',
       'Black pepper',
       'Salad leaves, to serve',

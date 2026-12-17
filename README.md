@@ -6,13 +6,19 @@ This is a prototype for Dr. Amin Alipour's research on AI and education at the U
 
 **Live site:** https://faizsui.github.io/ai-chef/
 
-## Planned levels
-| Recipe | Science idea | Lab |
-|---|---|---|
-| Fizzy Fluffy Pancakes | Baking soda + acid make carbon dioxide gas | Fizz Lab |
-| Shake-It Salad Dressing | Emulsions: oil and water don't mix | Shaker Lab |
-| Perfect Boiled Eggs | Heat moves from outside to inside | Egg Heat Lab (stretch) |
-| Brown-Butter Crispy Rice Treats | Browning (Maillard) reactions | (tidbits) |
+## What's in it
+Four recipes. Each one is a short step-by-step cook with a science tidbit at every step, a one-question quiz, and a lab (a small simulation) where students predict first, then experiment. Each recipe has 3 yolks to earn (cook it, get the quiz right, reach the lab's goal), for 12 in total. Progress is saved in the browser only: no accounts, no server.
+
+| Recipe | Science idea | Lab | Lab goal |
+|---|---|---|---|
+| Fizzy fluffy pancakes | An acid and a base react and make carbon dioxide | [Fizz Lab](https://faizsui.github.io/ai-chef/?lab=fizz): mix baking soda and vinegar | Find a mix with nothing left over |
+| Shake-it salad dressing | Emulsions: an emulsifier keeps oil droplets apart | [Shaker Lab](https://faizsui.github.io/ai-chef/?lab=shaker): shake a plain jar and your jar | Keep your jar mixed for 10 minutes |
+| Perfect boiled eggs | Heat conducts from the outside in | [Egg Heat Lab](https://faizsui.github.io/ai-chef/?lab=egg-heat): cook an egg, see it cut open | Firm white, runny yolk |
+| Brown-butter crispy rice treats | Water boils off at 212°F, then the Maillard reaction browns | [Butter Lab](https://faizsui.github.io/ai-chef/?lab=butter): brown butter with a live temperature graph | Nutty brown, not burnt |
+
+The Egg Heat Lab solves real heat-conduction math. The other labs are simplified models tuned to show the right comparisons; [SCIENCE.md](SCIENCE.md) says which is which and lists sources.
+
+**Demo tip:** "Clear my progress" at the bottom of every page resets all yolks in that browser.
 
 ## Built with
 React + Vite, GSAP (ScrollTrigger) for scroll animation, Lenis for smooth scrolling, and [React Bits](https://reactbits.dev) components. The look is described in [DESIGN.md](DESIGN.md), and every science claim is checked in [SCIENCE.md](SCIENCE.md).
@@ -26,6 +32,13 @@ npm run dev
 ```
 
 Then open http://localhost:5173/ai-chef/.
+
+To test the reduced-motion version (for people who turn off animations in their system settings) without changing those settings, add `?motion=reduce` to the local URL, and `?motion=no` to switch back. This only works in `npm run dev`.
+
+## Code map
+- `src/data/`: all recipe text (`recipes.js`) and each lab's model (`fizz.js`, `shaker.js`, `eggheat.js`, `butter.js`). Content changes go here.
+- `src/components/`: pages and labs (`RecipePage`, `FizzLab`, `ShakerLab`, `EggHeatLab`, `ButterLab`, `Hero`).
+- `src/lib/`: routing (`?recipe=` and `?lab=` in the URL), saved progress, yolks and smooth scrolling.
 
 ## Deploy
 Every push to `main` runs a GitHub Action ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). It builds the site and publishes it to GitHub Pages.

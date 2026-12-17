@@ -138,7 +138,7 @@ export default function ShakerJars({ mine, phase, shakeStart, hold, onSettled })
           const dp = DROPS[d];
           const x = g.x0 + pr + dp.x * (g.jw - pr * 2);
           const y = shaking
-            ? cloudTop + dp.y * bandH + Math.sin(t * 22 + dp.p) * 4
+            ? cloudTop + dp.y * bandH + (reduce ? 0 : Math.sin(t * 22 + dp.p) * 4)
             : cloudBottom - frac(dp.y + (reduce ? 0 : t * speed * dp.v)) * bandH;
           ctx.beginPath();
           ctx.arc(x, y, pr, 0, Math.PI * 2);

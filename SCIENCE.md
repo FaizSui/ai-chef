@@ -1,14 +1,14 @@
 # Science check
 
-Every science claim on the site, with how sure we are. Items marked **Check** need a source verified before the Dec 28 demo.
+Every science claim on the site, with how sure we are. Every item that was marked **Check** has now been checked against the sources at the bottom (Dec 17, 2026).
 
 ## Hero: frying an egg
 | Claim on the site | Status | Notes |
 |---|---|---|
 | Raw egg white is mostly water, with proteins curled up into tiny balls. | OK | Egg white is about 90% water and 10% protein. Its main proteins (such as ovalbumin) are folded, globular proteins. |
 | Light passes right through raw egg white. | OK | It is clear and colorless. |
-| Around 140°F, heat makes the proteins unfold and tangle together, and the white turns cloudy. | **Check** | Some white proteins (ovotransferrin) start to set at about 140–145°F (60–63°C). Sources vary by a few degrees, so the site says "around." |
-| By about 180°F the tangled proteins form a solid net and block light. | **Check** | Ovalbumin, the main white protein, sets near 176–180°F (80°C). "Blocks light" simplifies light scattering by protein clumps, which is fine for 6th grade. |
+| Around 140°F, heat makes the proteins unfold and tangle together, and the white turns cloudy. | OK, sourced | Ovotransferrin denatures at about 61–62°C (142–144°F); the white coagulates from about 60–65°C. Sources vary by a few degrees, so the site says "around." [1][2] |
+| By about 180°F the tangled proteins form a solid net and block light. | OK, sourced | Ovalbumin, the main white protein, denatures near 79–84°C (174–183°F) at egg-white pH. "Blocks light" simplifies light scattering by protein clumps. [1][3] |
 | The yolk is not described in the hero. | — | The yolk sets at a different temperature (about 150–160°F). It is left out on purpose to avoid a wrong impression from one "egg temperature." |
 
 ## Recipe teasers (home page)
@@ -38,7 +38,7 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 | Claim | Status | Notes |
 |---|---|---|
 | About 4 tablespoons (¼ cup) of vinegar use up 1 teaspoon of baking soda. | OK, rounded | 1 tsp baking soda ≈ 4.6 g ≈ 0.055 mol NaHCO₃. 5% vinegar ≈ 0.83 mol/L acetic acid, so 0.055 mol needs ≈ 66 mL ≈ 4½ tbsp. Rounded down to 4 so the numbers stay simple. |
-| Each teaspoon that reacts makes about 1.3 liters of carbon dioxide. | **Check** | 0.055 mol × 24.5 L/mol (room temperature) ≈ 1.35 L. Some CO₂ dissolves in the liquid, so a real glass makes a little less. The site says "roughly." |
+| Each teaspoon that reacts makes about 1.3 liters of carbon dioxide. | OK, sourced | 1 tsp ≈ 4.6 g [6] → 0.055 mol × 24.5 L/mol (room temperature) ≈ 1.35 L. Some CO₂ dissolves in the liquid, so a real glass makes a little less. The site says "roughly." |
 | The fizzing is fast at first, then slows down. | OK | The simulation's timing is illustrative, not measured. |
 | Leftover baking soda tastes bitter and a little soapy. | OK | A common cause of "soapy" baked goods is too much baking soda. |
 | Extra acid makes food taste sour. | OK | |
@@ -53,11 +53,11 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 | Shaking breaks oil into droplets; the mix turns cloudy because light bounces off them. | OK, simplified | Light scattering by droplets. |
 | Tiny droplets of one liquid spread through another make an emulsion. Milk is one. | OK | Milk is fat droplets in water. |
 | Oil and water don't push each other away; water sticks to itself much more than to oil. | OK, simplified | The hydrophobic effect. Avoids the common "oil and water repel" myth. |
-| Mustard is an emulsifier; stuff from the seed coat wraps around oil droplets. | **Check** | Usually credited to mustard mucilage (seed-coat polysaccharides), with some help from seed proteins. Find a food-science source to cite. |
+| Mustard is an emulsifier; stuff from the seed coat wraps around oil droplets. | OK, sourced | Mustard mucilage (seed-hull polysaccharides and proteins) lowers surface tension and emulsifies model salad dressings. [4][5] |
 | Honey thickens the vinegar, so droplets rise more slowly. | OK | Higher viscosity of the water phase slows creaming. The site does not call honey an emulsifier. |
 | Egg yolk is an emulsifier that holds mayonnaise together. | OK | Lecithin and yolk proteins. |
 | A droplet half as wide rises about four times slower. | OK | Stokes' law: rising speed ∝ radius². |
-| A plain shaken dressing separates within about a minute; with mustard it stays mixed much longer but still separates eventually. | **Check** | Matches common kitchen experience. Exact times depend on how hard you shake and how much mustard you use. |
+| A plain shaken dressing separates within about a minute; with mustard it stays mixed much longer but still separates eventually. | OK, sourced | America's Test Kitchen: Dijon vinaigrette held 2 hours; whole-grain about a week; yellow mustard separated soon after whisking. Plain vinaigrettes start separating within minutes. [4] |
 | A mixed dressing coats leaves evenly; a separated one slides off and puddles. | OK, simplified | Common cooking advice. |
 | Oil can't stick to leaves coated in water, so dry leaves hold dressing better. | OK | Standard advice for salad greens. |
 
@@ -85,7 +85,7 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 | Claim | Status | Notes |
 |---|---|---|
 | Heat conducts from shell to center; the center heats last. | OK | `src/data/eggheat.js` solves heat conduction in a sphere of the same volume as the egg, with diffusivity 1.5×10⁻⁷ m²/s and the surface held at 212°F. Real egg diffusivity is about 1.3–1.5×10⁻⁷. |
-| White counted as set once the white next to the yolk reaches 160°F; yolk thick from 149°F, firm from 158°F. | **Check** | Egg proteins set over a range (white about 140–180°F, yolk about 149–158°F). These cutoffs are simplified and tuned so a large egg comes out runny at about 6–7½ minutes and hard at about 9½, which matches common cooking times. |
+| White counted as set once the white next to the yolk reaches 160°F; yolk thick from 149°F, firm from 158°F. | OK, simplified | Egg proteins set over a range: white about 140–180°F, yolk thickens at 149°F (65°C) and is firm by 158°F (70°C) [2][7]. The 160°F white cutoff is simplified and tuned so a large egg comes out runny at about 6–7½ minutes and hard at about 9½, which matches common cooking times. |
 | Overcooking (yolk surface above 194°F for over 2½ minutes) gives the green ring. | Illustrative | The real cause is time at high temperature; the exact cutoff is made up. |
 
 ## Recipe: Brown-butter crispy rice treats
@@ -105,3 +105,12 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 |---|---|---|
 | Temperature stays at 212°F while the water boils off, then climbs. | OK | The key physics; shown on the live graph. |
 | Stages (melting, sizzling, quiet, golden, brown, burnt) and their timing. | Illustrative | `src/data/butter.js` is a tuned cartoon: pan heat, water boil-off, browning faster at higher temperature, and carryover from the hot pan. Browning happens in the model around 270–300°F, in line with common descriptions. On medium heat it browns at about 7 minutes, which matches typical recipes. |
+
+## Sources
+1. Egg white protein denaturation temperatures (review table): https://pmc.ncbi.nlm.nih.gov/articles/PMC4452139/table/Tab1
+2. Coagulation, *Modern Pastry and Plated Dessert Techniques*: https://opentextbc.ca/modernpastryandplateddesserts/chapter/coagulation/
+3. Ovalbumin denaturation by pH (DSC), Poultry Science 60 (1981): https://cool.culturalheritage.org/albumen/library/c20/johnson1981.html
+4. America's Test Kitchen, what kind of mustard to use in a vinaigrette: https://www.americastestkitchen.com/how-tos/6627-what-kind-of-mustard-should-be-used-in-a-vinaigrette
+5. Emulsifying properties of yellow mustard mucilage, Food Hydrocolloids: https://agris.fao.org/search/en/records/65df15f9b766d82b18002623
+6. Baking soda, teaspoons to grams (220 g per cup): https://cookingconvert.com/teaspoons-to-grams/baking-soda/1-2
+7. Egg yolk setting temperatures, Wikibooks Cookbook: https://en.wikibooks.org/wiki/Cookbook:Egg_yolk

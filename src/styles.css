@@ -1303,3 +1303,13 @@ button.button:disabled {
     gap: 18px;
   }
 }
+
+/* Less motion: no hover fades or slides anywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
