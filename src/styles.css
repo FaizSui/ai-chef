@@ -1313,3 +1313,27 @@ button.button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- quality spikes (?spike=...) ---------- */
+.spike {
+  position: fixed;
+  inset: 0;
+  background: #24323f;
+}
+
+.spike-ui {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+  color: #e6ddd0;
+  font-weight: 600;
+}
+
+.spike-ui input {
+  width: min(280px, 70vw);
+  accent-color: #ffb21a;
+}

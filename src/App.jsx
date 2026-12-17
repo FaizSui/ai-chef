@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useLenis } from './lib/useLenis.js';
 import { useRoute, linkTo, pageHref } from './lib/route.js';
 import Hero from './components/Hero.jsx';
@@ -6,6 +7,9 @@ import FizzLab from './components/FizzLab.jsx';
 import ShakerLab from './components/ShakerLab.jsx';
 import EggHeatLab from './components/EggHeatLab.jsx';
 import ButterLab from './components/ButterLab.jsx';
+
+// Quality spikes for the simulation rebuild. Not linked from anywhere; open ?spike=pot.
+const SPIKES = { pot: lazy(() => import('./spikes/PotSpike.jsx')) };
 
 const LABS = { fizz: FizzLab, shaker: ShakerLab, 'egg-heat': EggHeatLab, butter: ButterLab };
 import { recipes, findRecipe } from './data/recipes.js';
@@ -16,6 +20,19 @@ const playable = recipes.filter((r) => r.goals);
 const TOTAL_YOLKS = playable.reduce((n, r) => n + r.goals.length, 0);
 
 export default function App() {
+  const spike = SPIKES[new URLSearchParams(window.location.search).get('spike')];
+  if (spike) {
+    const Spike = spike;
+    return (
+      <Suspense fallback={null}>
+        <Spike />
+      </Suspense>
+    );
+  }
+  return <Site />;
+}
+
+function Site() {
   useLenis();
   const route = useRoute();
   const recipe = route.kind === 'recipe' ? findRecipe(route.id) : null;
