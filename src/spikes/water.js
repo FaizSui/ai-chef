@@ -112,7 +112,7 @@ export function makeWaterMaterial(bounds) {
 // --- Caustics: bend a grid of light rays through the moving surface and see
 // where they land on the pot floor. Where rays bunch up, the floor gets
 // brighter. Same idea as Evan Wallace's WebGL Water.
-export function createCaustics(renderer, { bounds, surfaceY, floorY, size = 512 }) {
+export function createCaustics(renderer, { bounds, surfaceY, floorY, size = 512, light = new THREE.Vector3(1.8, -6, -1.4).normalize() }) {
   const target = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -120,7 +120,7 @@ export function createCaustics(renderer, { bounds, surfaceY, floorY, size = 512 
   const material = new THREE.ShaderMaterial({
     uniforms: {
       heightmap: { value: null },
-      light: { value: new THREE.Vector3(1.8, -6, -1.4).normalize() }, // same direction as the scene's key light
+      light: { value: light }, // direction the key light travels
     },
     defines: { SIM: SIM.toFixed(1), BOUNDS: bounds.toFixed(3), SURFACE: surfaceY.toFixed(3), FLOOR: floorY.toFixed(3) },
     vertexShader: /* glsl */ `
@@ -191,7 +191,7 @@ export function createCaustics(renderer, { bounds, surfaceY, floorY, size = 512 
 }
 
 /** A floor material that adds the caustics texture on top of normal lighting. */
-export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl = '', enamel = 'vec3(0.9)') {
+export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl = '', enamel = 'vec3(0.9)', speckleScale = 40) {
   const material = new THREE.MeshStandardMaterial(params);
   material.userData.strength = { value: 1 };
   material.onBeforeCompile = (shader) => {
@@ -207,14 +207,14 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
         speckleGlsl
           ? `#include <color_fragment>
              // enamel speckles, plus a faint blue-green tint from looking through water
-             diffuseColor.rgb = ${enamel} * (1.0 - 0.75 * speckle(vWorld.xz * 40.0)) * vec3(0.9, 0.97, 0.98);`
+             diffuseColor.rgb = ${enamel} * (1.0 - 0.5 * speckle(vWorld.xz * ${speckleScale.toFixed(1)})) * vec3(0.9, 0.97, 0.98);`
           : '#include <color_fragment>'
       )
       .replace(
         '#include <dithering_fragment>',
         `vec2 cuv = vec2(vWorld.x / ${bounds.toFixed(3)} + 0.5, -vWorld.z / ${bounds.toFixed(3)} + 0.5);
          float c = texture2D(caustics, cuv).r;
-         gl_FragColor.rgb += vec3(1.0, 0.97, 0.88) * max(c - 0.2, 0.0) * causticStrength * 0.9;
+         gl_FragColor.rgb += vec3(1.0, 0.95, 0.82) * max(c - 0.2, 0.0) * causticStrength * 1.4;
          #include <dithering_fragment>`
       );
   };
