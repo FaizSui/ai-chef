@@ -3,6 +3,9 @@ import { useRoute, linkTo, pageHref } from './lib/route.js';
 import Hero from './components/Hero.jsx';
 import RecipePage from './components/RecipePage.jsx';
 import FizzLab from './components/FizzLab.jsx';
+import ShakerLab from './components/ShakerLab.jsx';
+
+const LABS = { fizz: FizzLab, shaker: ShakerLab };
 import { recipes, findRecipe } from './data/recipes.js';
 import { useYolks, earnedFor, clearAllProgress } from './lib/yolks.js';
 import { Yolk, YolkRow } from './components/Yolk.jsx';
@@ -14,8 +17,9 @@ export default function App() {
   useLenis();
   const route = useRoute();
   const recipe = route.kind === 'recipe' ? findRecipe(route.id) : null;
-  const lab = route.kind === 'lab' && route.id === 'fizz';
-  const page = recipe ? <RecipePage key={recipe.id} recipe={recipe} /> : lab ? <FizzLab /> : <Home />;
+  const Lab = route.kind === 'lab' ? LABS[route.id] : null;
+  const lab = Boolean(Lab);
+  const page = recipe ? <RecipePage key={recipe.id} recipe={recipe} /> : Lab ? <Lab /> : <Home />;
 
   return (
     <>

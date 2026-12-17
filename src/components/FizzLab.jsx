@@ -29,7 +29,7 @@ export default function FizzLab() {
   const pour = () => {
     setPourKey(Date.now());
     // On a phone the glass sits above the controls: bring it into view.
-    if (window.matchMedia('(max-width: 820px)').matches) scrollToElement(document.querySelector('.fizz-col'));
+    if (window.matchMedia('(max-width: 820px)').matches) scrollToElement(document.querySelector('.lab-col'));
   };
 
   const reset = () => {
@@ -146,7 +146,7 @@ export default function FizzLab() {
           )}
         </div>
 
-      <div className="fizz-col">
+      <div className="lab-col">
           <FizzGlass soda={soda} vinegar={vinegar} pourKey={pourKey} onSettled={() => {
               if (outcome === 'balanced') awardYolk(RECIPE.id, 'lab');
               setSettled(true);

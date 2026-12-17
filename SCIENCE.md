@@ -43,3 +43,26 @@ Every science claim on the site, with how sure we are. Items marked **Check** ne
 | Leftover baking soda tastes bitter and a little soapy. | OK | A common cause of "soapy" baked goods is too much baking soda. |
 | Extra acid makes food taste sour. | OK | |
 | After the reaction, the liquid left in the glass is mostly water with a dissolved salt (sodium acetate). | Not on the site | The glass still shows liquid after "Vinegar left" reaches 0. A future "Tell me more" could explain this. |
+
+## Recipe: Shake-it salad dressing
+| Claim | Status | Notes |
+|---|---|---|
+| Vinegar is about 95% water. | OK | Table vinegar is about 4–7% acetic acid; the rest is almost all water. |
+| Water pulls salt apart, so salt dissolves in vinegar but not in oil. | OK, simplified | Salt is ionic; water's polar molecules surround the ions. Salt is practically insoluble in oil. "Pulls apart" stands in for "dissociates." |
+| Oil floats because it is less dense than vinegar. | OK | Olive oil ≈ 0.91 g/mL; vinegar ≈ 1.01 g/mL. |
+| Shaking breaks oil into droplets; the mix turns cloudy because light bounces off them. | OK, simplified | Light scattering by droplets. |
+| Tiny droplets of one liquid spread through another make an emulsion. Milk is one. | OK | Milk is fat droplets in water. |
+| Oil and water don't push each other away; water sticks to itself much more than to oil. | OK, simplified | The hydrophobic effect. Avoids the common "oil and water repel" myth. |
+| Mustard is an emulsifier; stuff from the seed coat wraps around oil droplets. | **Check** | Usually credited to mustard mucilage (seed-coat polysaccharides), with some help from seed proteins. Find a food-science source to cite. |
+| Honey thickens the vinegar, so droplets rise more slowly. | OK | Higher viscosity of the water phase slows creaming. The site does not call honey an emulsifier. |
+| Egg yolk is an emulsifier that holds mayonnaise together. | OK | Lecithin and yolk proteins. |
+| A droplet half as wide rises about four times slower. | OK | Stokes' law: rising speed ∝ radius². |
+| A plain shaken dressing separates within about a minute; with mustard it stays mixed much longer but still separates eventually. | **Check** | Matches common kitchen experience. Exact times depend on how hard you shake and how much mustard you use. |
+| A mixed dressing coats leaves evenly; a separated one slides off and puddles. | OK, simplified | Common cooking advice. |
+| Oil can't stick to leaves coated in water, so dry leaves hold dressing better. | OK | Standard advice for salad greens. |
+
+## Shaker Lab
+| Claim | Status | Notes |
+|---|---|---|
+| Plain jar comes apart in about 30 seconds; mustard + a good shake keeps it mostly mixed for 10 minutes. | Illustrative | The model in `src/data/shaker.js` is a cartoon tuned so the comparisons come out right (bigger droplets rise faster, merging without an emulsifier, honey and mustard thicken). The clock is sped up. Not a measured simulation. |
+| A quick shake leaves big droplets that float up fast, even with mustard. | OK | Droplet size depends on how much energy goes into mixing. |

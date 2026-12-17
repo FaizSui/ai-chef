@@ -283,25 +283,24 @@ function Done({ recipe, onRestart }) {
           </span>
         </p>
         <p className="done-summary">
-          Along the way you saw an acid and a base react to make a gas, bubbles grow in the heat, and the Maillard
-          reaction turn the outside golden brown.
+          {recipe.summary}
         </p>
         {!labDone && (
           <p className="done-next">
-            For the last yolk, open the Fizz Lab: mix baking soda and vinegar yourself and find the perfect amounts.
+            For the last yolk, open the {recipe.labName}: {recipe.labPitch}
           </p>
         )}
         <div className="step-actions">
           {!labDone && (
             <a className="button" href={pageHref('lab', recipe.lab)} onClick={linkTo('lab', recipe.lab)}>
-              Open the Fizz Lab
+              Open the {recipe.labName}
             </a>
           )}
           <a className={labDone ? 'button' : 'text-button'} href={pageHref()} onClick={linkTo()}>
             Back to all recipes
           </a>
           <button type="button" className="text-button" onClick={onRestart}>
-            Cook it again
+            Make it again
           </button>
         </div>
       </div>

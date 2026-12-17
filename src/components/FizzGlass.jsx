@@ -269,9 +269,9 @@ export default function FizzGlass({ soda, vinegar, pourKey, onSettled }) {
   }, [soda, vinegar, pourKey]);
 
   return (
-    <div className="fizz-stage">
-      <canvas ref={canvasRef} className="fizz-canvas" role="img" aria-label="A glass with baking soda in it. Vinegar is poured in and the mixture fizzes." />
-      <dl className="fizz-readouts">
+    <div className="lab-stage">
+      <canvas ref={canvasRef} className="lab-canvas" role="img" aria-label="A glass with baking soda in it. Vinegar is poured in and the mixture fizzes." />
+      <dl className="lab-readouts">
         <div>
           <dt>Gas made</dt>
           <dd>

@@ -9,6 +9,10 @@ export const recipes = [
     makes: 'About 8 pancakes',
     time: '25 minutes',
     lab: 'fizz',
+    labName: 'Fizz Lab',
+    labPitch: 'mix baking soda and vinegar yourself and find the perfect amounts.',
+    summary:
+      'Along the way you saw an acid and a base react to make a gas, bubbles grow in the heat, and the Maillard reaction turn the outside golden brown.',
     goals: [
       { id: 'cooked', text: 'Cook all 8 steps' },
       { id: 'quiz', text: 'Get the quiz question right' },
@@ -101,6 +105,96 @@ export const recipes = [
     name: 'Shake-it salad dressing',
     see: 'Oil and vinegar refuse to stay mixed, until a spoon of mustard keeps the oil in tiny droplets.',
     subject: 'Chemistry',
+    makes: 'Enough for a big salad',
+    time: '10 minutes',
+    lab: 'shaker',
+    labName: 'Shaker Lab',
+    labPitch: 'shake two jars side by side and make a dressing that stays mixed for 10 minutes.',
+    summary:
+      'Along the way you saw oil float on vinegar, shaking break it into tiny droplets, and mustard stop those droplets from joining back together.',
+    goals: [
+      { id: 'cooked', text: 'Make all 8 steps' },
+      { id: 'quiz', text: 'Get the quiz question right' },
+      { id: 'lab', text: 'Keep a jar mixed for 10 minutes in the Shaker Lab' },
+    ],
+    ingredients: [
+      'A clean jar with a tight lid',
+      '1 tablespoon vinegar or lemon juice',
+      'A pinch of salt',
+      '3 tablespoons olive oil',
+      '1 teaspoon mustard (Dijon works best)',
+      '1 teaspoon honey',
+      'Black pepper',
+      'Salad leaves, to serve',
+    ],
+    steps: [
+      {
+        text: 'Pour the vinegar into the jar and add a pinch of salt. Swirl until the salt disappears.',
+        tidbit:
+          'Vinegar is about 95% water. Water pulls salt apart into pieces far too small to see, so the salt dissolves.',
+        more: 'Salt won’t dissolve in oil at all. That’s why cooks add the salt to the vinegar first, before any oil goes in.',
+      },
+      {
+        text: 'Add the olive oil. Don’t shake yet. Hold the jar up and look at it from the side.',
+        tidbit:
+          'The oil floats on top in its own layer. A spoonful of oil weighs a little less than a spoonful of vinegar, so oil is less dense and rises.',
+        more: 'The same thing happens with oil spills at sea: the oil floats on the water instead of mixing in.',
+      },
+      {
+        text: 'Put the lid on tight and shake the jar hard for 10 seconds.',
+        tidbit:
+          'Shaking smashes the oil into thousands of tiny droplets and spreads them through the vinegar. The dressing turns cloudy because light bounces off all those droplets.',
+        more: 'Tiny droplets of one liquid spread through another liquid make an emulsion. Milk is an emulsion too: tiny droplets of butterfat spread through water.',
+      },
+      {
+        text: 'Set the jar down and watch it closely for one minute.',
+        tidbit:
+          'The droplets float up, bump into each other and merge into bigger drops. Soon the oil is back in its own layer on top.',
+        more: 'Oil and water don’t push each other away. Water molecules just stick to each other much more strongly than they stick to oil, so the water squeezes the oil out.',
+      },
+      {
+        text: 'Add the mustard and the honey to the jar.',
+        tidbit:
+          'Mustard is an emulsifier, a helper that keeps an emulsion from coming apart. Stuff from the outer coat of mustard seeds wraps around each oil droplet.',
+        more: 'Honey helps in a different way: it makes the vinegar thicker, so the oil droplets float up more slowly. Egg yolk is another emulsifier. It’s what holds mayonnaise together.',
+      },
+      {
+        text: 'Put the lid back on and shake hard for 20 seconds.',
+        tidbit:
+          'Longer, harder shaking makes smaller droplets, and smaller droplets float up much more slowly. A droplet half as wide rises about four times slower.',
+        more: 'Shaking also spreads the mustard around, so it can coat every droplet.',
+      },
+      {
+        text: 'Set the jar down and watch for another minute. Compare it with last time.',
+        tidbit:
+          'This time the dressing stays cloudy and creamy. The coated droplets bounce off each other instead of merging, so the oil can’t gather back into a layer.',
+        more: 'A shaken dressing like this still separates after a while, so give it another shake before you pour. Mayonnaise is a much stronger emulsion and stays mixed for weeks.',
+      },
+      {
+        text: 'Taste a drop on a salad leaf, add a little pepper, then pour it over your salad and toss.',
+        tidbit:
+          'A mixed dressing clings to the leaves and coats them evenly. A separated one slides off and puddles at the bottom of the bowl.',
+        more: 'Wet leaves make it worse: oil can’t stick to a leaf that’s coated in water. Dry your leaves first and the dressing sticks better.',
+      },
+    ],
+    quiz: {
+      question: 'Why did the dressing stay mixed longer after you added the mustard?',
+      options: [
+        {
+          text: 'The mustard made the oil heavier, so it sank into the vinegar.',
+          feedback: 'Not quite. The oil didn’t sink. It stayed spread out in tiny droplets, and something kept those droplets apart.',
+        },
+        {
+          text: 'The mustard dissolved the oil into the vinegar.',
+          feedback: 'Not quite. Oil never dissolves in vinegar, even with mustard. It’s still there as tiny droplets.',
+        },
+        {
+          text: 'The mustard coated the tiny oil droplets and stopped them from joining back together.',
+          correct: true,
+          feedback: 'Exactly. Mustard is an emulsifier. Coated droplets bounce apart instead of merging, so the oil can’t form a layer again.',
+        },
+      ],
+    },
   },
   {
     id: 'eggs',
