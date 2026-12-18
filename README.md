@@ -53,6 +53,7 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `PotSpike.jsx`: the page, score and 3D pot. `orders.js`: the orders and result text. `Knob.jsx`, `Monitor.jsx`: the stove knob and the live graph.
 - `Eggs.jsx`: picking up, cooking and opening eggs. `water.js`: the water. `GlassPot.jsx`: the see-through pot.
 - `thermal.js`: gives every material a temperature and its thermal color. `Probe.jsx`: the crosshair that reads temperatures.
+- Type: Lilita One for anything loud, Gabarito for small text (both open source, SIL Open Font License).
 - `audio.js`: all sound, made from noise and sine waves. No audio files.
 
 The way objects push water aside is adapted from [threejs-water](https://github.com/jeantimex/threejs-water) (MIT, © 2011 Evan Wallace, © 2026 Yong Su).

@@ -1,3 +1,5 @@
+import '@fontsource/lilita-one';
+import '@fontsource-variable/gabarito';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -191,8 +193,13 @@ export default function PotSpike() {
       <h1 className="visually-hidden">Perfect boiled eggs</h1>
 
       {/* the biggest thing on the page is whatever matters right now */}
-      <div className={`sim-big ${served && !clock ? (served.right ? 'is-right' : 'is-wrong') : ''}`}>
-        <span ref={clockRef} hidden={!clock} aria-hidden="true" />
+      <div className={`sim-big ${!clock && !served && !score ? 'is-title' : ''} ${served && !clock ? (served.right ? 'is-right' : 'is-wrong') : ''}`}>
+        <span ref={clockRef} className="sim-clock" hidden={!clock} aria-hidden="true">
+          {/* one box per character, so the clock doesn't wobble as digits change */}
+          {Array.from({ length: 5 }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
         <span hidden={clock} key={served ? served.title : 'title'} aria-live="polite">
           {served ? served.title : score ? 'Next order' : 'Perfect boiled eggs'}
         </span>
@@ -593,7 +600,12 @@ function Scene({ heatRef, game, tags, onEgg, waterRef, clockRef }) {
     if (e) {
       game.focus = e.i;
       const text = formatClock(e.time);
-      if (clockRef.current && clockRef.current.textContent !== text) clockRef.current.textContent = text;
+      if (clockRef.current && clockRef.current.textContent !== text) {
+        [...clockRef.current.children].forEach((c, k) => {
+          c.textContent = text[k] ?? '';
+          c.className = text[k] === ':' ? 'is-colon' : '';
+        });
+      }
     }
     game.audio?.update(dt, FLAME.heat.value, game.boil.current);
   });

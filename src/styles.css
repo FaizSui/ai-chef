@@ -1320,6 +1320,11 @@ button.button:disabled {
 .sim-page {
   --panel: #20292d;
   --cream: #fbf1e0;
+  --loud: 'Lilita One', sans-serif;
+  --edge: #08373f; /* the solid edge under big letters */
+  font-family: 'Gabarito Variable', sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -1331,6 +1336,7 @@ button.button:disabled {
 }
 
 .sim-page.is-thermal {
+  --edge: #3a1a63;
   background: #100a26;
 }
 
@@ -1359,11 +1365,10 @@ button.button:disabled {
 .sim-top a {
   margin-right: auto;
   font-size: 1.25rem;
-  font-weight: 800;
-  font-stretch: 80%;
-  letter-spacing: -0.02em;
   color: inherit;
   text-decoration: none;
+  font-family: var(--loud);
+  font-weight: 400;
 }
 
 .sim-top dl {
@@ -1386,10 +1391,10 @@ button.button:disabled {
 .sim-top dd {
   margin: 0;
   font-size: 1.5rem;
-  font-weight: 800;
-  font-stretch: 80%;
   font-variant-numeric: tabular-nums;
   animation: sim-pop 0.4s ease-out;
+  font-family: var(--loud);
+  font-weight: 400;
 }
 
 .sim-streak dd {
@@ -1413,14 +1418,32 @@ button.button:disabled {
   top: max(8svh, 62px);
   left: 0;
   right: 0;
-  font-size: min(13.6vw, 29svh);
-  font-weight: 800;
-  font-stretch: 75%;
-  line-height: 0.82;
-  letter-spacing: -0.015em;
+  font-family: var(--loud);
+  font-size: min(12.5vw, 25svh);
+  line-height: 0.95;
+  text-shadow: 0 0.05em 0 var(--edge);
   text-align: center;
   text-wrap: balance;
   font-variant-numeric: tabular-nums;
+}
+
+.sim-big.is-title {
+  font-size: min(9.6vw, 22svh);
+}
+
+.sim-clock i {
+  display: inline-block;
+  width: 0.56em;
+  font-style: normal;
+  text-align: center;
+}
+
+.sim-clock i:empty {
+  display: none;
+}
+
+.sim-clock i.is-colon {
+  width: 0.28em;
 }
 
 .sim-big span:not([hidden]) {
@@ -1502,10 +1525,9 @@ button.button:disabled {
 
 .sim-ticket h2 {
   font-size: 1.5rem;
-  font-weight: 800;
-  font-stretch: 78%;
   line-height: 1;
-  letter-spacing: -0.01em;
+  font-family: var(--loud);
+  font-weight: 400;
 }
 
 .sim-ticket-body p {
@@ -1523,11 +1545,11 @@ button.button:disabled {
   border-radius: 8px;
   background: #fff8e8;
   font-size: 1.25rem;
-  font-weight: 800;
-  font-stretch: 80%;
   color: #b3261c;
   transform: rotate(7deg);
   animation: sim-stamp 0.28s ease-in;
+  font-family: var(--loud);
+  font-weight: 400;
 }
 
 .is-right .sim-stamp {
@@ -1549,75 +1571,91 @@ button.button:disabled {
   right: max(24px, 3vw);
   display: grid;
   gap: 14px;
-  width: 17rem;
+  width: 18.5rem;
   pointer-events: none;
 }
 
 .sim-monitor {
   margin: 0;
-  padding: 12px 12px 10px;
-  border-radius: 18px;
-  background: #1a2327;
+  padding: 14px 16px 10px;
+  border-radius: 22px;
+  background: #182125;
+  box-shadow: 0 6px 0 #0c1214;
 }
 
 .sim-monitor figcaption {
-  padding: 0 4px 6px;
+  font-family: var(--loud);
+  font-size: 1.1875rem;
+}
+
+.sim-readouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 10px 0 12px;
+}
+
+.sim-readouts p {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+  padding-left: 11px;
+  border-left: 5px solid var(--line);
+  border-radius: 3px;
+}
+
+.sim-readouts span {
   font-size: 0.9375rem;
-  font-weight: 700;
+  color: #c3cbc9;
+}
+
+.sim-readouts b {
+  font-family: var(--loud);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.sim-readouts i {
+  margin-top: 5px;
+  padding: 1px 9px 2px;
+  border-radius: 8px;
+  background: #33424a;
+  font-size: 0.9375rem;
+  font-style: normal;
+  font-weight: 650;
+}
+
+.sim-readouts i.is-firm {
+  background: var(--line);
+  color: #1c2427;
 }
 
 .sim-monitor svg {
   display: block;
   width: 100%;
-  height: 128px;
-  overflow: visible;
+  height: 124px;
+  border-radius: 8px;
 }
 
 .sim-monitor-firm {
-  fill: #fbf1e0;
-  opacity: 0.07;
+  fill: #2c3a40;
 }
 
-.sim-monitor-set {
-  stroke: #fbf1e0;
-  stroke-width: 1.25;
-  opacity: 0.6;
+.sim-monitor-zone {
+  font-size: 14px;
+  font-weight: 600;
+  fill: #b9c3c1;
 }
 
-.sim-monitor-axis {
-  stroke: #fbf1e0;
-  opacity: 0.22;
+.sim-monitor-floor {
+  stroke: #46555b;
+  stroke-width: 2;
 }
 
-.sim-monitor-note {
-  font-size: 11.5px;
-  fill: #c9c2b4;
-}
-
-.sim-monitor-label {
-  font-size: 12px;
-  fill: #d8d1c3;
-}
-
-.sim-monitor-value {
-  font-size: 15px;
-  font-weight: 750;
-  fill: #fbf1e0;
-}
-
-.sim-monitor p {
-  display: none;
-  padding: 4px 4px 2px;
-  font-size: 0.9375rem;
-  color: #c9c2b4;
-}
-
-.sim-monitor.is-empty p {
-  display: block;
-}
-
-.sim-monitor.is-empty svg {
-  display: none;
+.sim-monitor-tick {
+  font-size: 13px;
+  fill: #a9b4b2;
 }
 
 .sim-why {
@@ -1661,11 +1699,12 @@ button.button:disabled {
   transform: translateX(-50%);
 }
 
-.sim-action,
-.sim-views button {
+.sim-page .sim-action,
+.sim-page .sim-views button {
   border: 0;
   border-radius: 14px;
-  font-weight: 750;
+  font-family: var(--loud);
+  font-weight: 400;
   white-space: nowrap;
   transition: transform 0.07s ease, box-shadow 0.07s ease;
 }
@@ -1676,7 +1715,7 @@ button.button:disabled {
   padding: 0 18px 2px;
   background: var(--yolk);
   box-shadow: 0 6px 0 #b06f00;
-  font-size: 1.125rem;
+  font-size: 1.3125rem;
   color: #2b1a00;
 }
 
@@ -1773,10 +1812,10 @@ button.button:disabled {
 
 .sim-led output {
   font-size: 1.75rem;
-  font-weight: 800;
-  font-stretch: 80%;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  font-family: var(--loud);
+  font-weight: 400;
 }
 
 .sim-led span {
@@ -1792,6 +1831,7 @@ button.button:disabled {
 .sim-page .sim-views button {
   min-height: 52px;
   padding: 0 16px 2px;
+  font-size: 1.125rem;
   background: #46545a;
   box-shadow: 0 5px 0 #151c1f;
   color: var(--cream);
@@ -1877,10 +1917,10 @@ button.button:disabled {
   padding-top: 4px;
   border-radius: 10px 10px 10px 0;
   font-size: 1.375rem;
-  font-weight: 800;
-  font-stretch: 82%;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
+  font-family: var(--loud);
+  font-weight: 400;
 }
 
 .sim-probe span {
@@ -1944,7 +1984,20 @@ button.button:disabled {
   }
 
   .sim-side {
-    width: 14.5rem;
+    width: 14.4rem;
+  }
+
+  .sim-readouts {
+    gap: 8px;
+  }
+
+  .sim-readouts b {
+    font-size: 1.5rem;
+  }
+
+  .sim-ticket h2 {
+    font-size: 1.3125rem;
+    white-space: nowrap;
   }
 }
 
@@ -1967,6 +2020,10 @@ button.button:disabled {
     top: 64px;
     font-size: min(13.4vw, 9svh);
     white-space: nowrap;
+  }
+
+  .sim-big.is-title {
+    font-size: min(10vw, 8svh);
   }
 
   .sim-ticket,
@@ -2024,8 +2081,45 @@ button.button:disabled {
     display: none;
   }
 
-  .sim-monitor {
-    padding: 8px 10px;
+  .is-thermal .sim-monitor {
+    display: grid;
+    grid-template-columns: 7.4rem 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .sim-monitor figcaption {
+    display: none;
+  }
+
+  .sim-readouts {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .sim-readouts p {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-items: center;
+    gap: 0 7px;
+    padding-left: 8px;
+  }
+
+  .sim-readouts span {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
+  }
+
+  .sim-readouts b {
+    font-size: 1.1875rem;
+  }
+
+  .sim-readouts i {
+    margin: 0;
+    padding: 0 6px 1px;
+    font-size: 0.8125rem;
   }
 
   .sim-monitor svg {
