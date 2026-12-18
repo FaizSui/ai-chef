@@ -206,8 +206,8 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
         '#include <color_fragment>',
         speckleGlsl
           ? `#include <color_fragment>
-             // enamel speckles, plus a faint blue-green tint from looking through water
-             diffuseColor.rgb = ${enamel} * (1.0 - 0.5 * speckle(vWorld.xz * ${speckleScale.toFixed(1)})) * vec3(0.9, 0.97, 0.98);`
+             // enamel speckles (enamelColor comes from the speckle GLSL passed in), plus a faint tint from the water
+             diffuseColor.rgb = enamelColor(${enamel}, vWorld.xz * ${speckleScale.toFixed(1)}) * vec3(0.9, 0.97, 0.98);`
           : '#include <color_fragment>'
       )
       .replace(

@@ -1337,3 +1337,32 @@ button.button:disabled {
   width: min(280px, 70vw);
   accent-color: #ffb21a;
 }
+
+.spike-fps {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  margin: 0;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.spike-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: #111;
+  color: #eee;
+}
+
+.spike-sheet p {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+}
+
+.spike-sheet img {
+  display: block;
+  width: 100%;
+}

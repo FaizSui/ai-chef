@@ -35,6 +35,14 @@ Then open http://localhost:5173/ai-chef/.
 
 To test the reduced-motion version (for people who turn off animations in their system settings) without changing those settings, add `?motion=reduce` to the local URL, and `?motion=no` to switch back. This only works in `npm run dev`.
 
+## Simulation quality tests
+The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling pot). Options you can add:
+- `&quality=low|medium|high` forces a quality level; otherwise it adapts to the device (an FPS counter shows in the top right).
+- `&heat=0.3` sets the starting heat.
+- `&capture=8&every=6` steps the scene frame by frame and shows 8 frames side by side, plus how long each frame took to render. `&ramp=1` sweeps the heat from 0 to 1 across the frames.
+
+Textures and the background room are CC0 from [Poly Haven](https://polyhaven.com): "Oak Wood Planks" by Dimitrios Savva and the "Lebombo" HDRI.
+
 ## Code map
 - `src/data/`: all recipe text (`recipes.js`) and each lab's model (`fizz.js`, `shaker.js`, `eggheat.js`, `butter.js`). Content changes go here.
 - `src/components/`: pages and labs (`RecipePage`, `FizzLab`, `ShakerLab`, `EggHeatLab`, `ButterLab`, `Hero`).

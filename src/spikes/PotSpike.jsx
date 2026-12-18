@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, OrbitControls, RoundedBox } from '@react-three/drei';
+import { ContactShadows, Environment, OrbitControls, PerformanceMonitor, useTexture } from '@react-three/drei';
 import { EffectComposer, Bloom, DepthOfField, HueSaturation, N8AO, SMAA, Vignette } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
 
@@ -36,25 +36,66 @@ const SPECKLE = /* glsl */ `
     return best;
   }
 `;
+// Value noise, used for small variations in shine so surfaces don't look like plastic.
+const NOISE = /* glsl */ `
+  float nHash(vec3 p) { return fract(sin(dot(p, vec3(17.1, 113.7, 41.3))) * 43758.5453); }
+  float vnoise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(nHash(i), nHash(i + vec3(1, 0, 0)), u.x), mix(nHash(i + vec3(0, 1, 0)), nHash(i + vec3(1, 1, 0)), u.x), u.y),
+               mix(mix(nHash(i + vec3(0, 0, 1)), nHash(i + vec3(1, 0, 1)), u.x), mix(nHash(i + vec3(0, 1, 1)), nHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+  }
+`;
+// Enamel speckles at two sizes, so they read as real speckles rather than polka dots.
+const ENAMEL_SPECK = SPECKLE + /* glsl */ `
+  float enamelSpeck(vec2 p) { return max(speckle(p * 2.6) * 0.75, speckle(p * 0.8 + 17.0) * step(0.5, fract(sin(dot(floor(p * 0.8 + 17.0), vec2(3.1, 7.7))) * 91.3))); }
+  vec3 enamelColor(vec3 base, vec2 p) { return mix(base, vec3(0.22, 0.24, 0.3), enamelSpeck(p) * 0.75); }
+`;
 const ENAMEL = 'vec3(0.97, 0.93, 0.85)';
 const POT_RED = '#c8281e';
 // the same red in the linear color space shaders work in, so the body matches the rim and handles
 const RED_LINEAR = new THREE.Color(POT_RED).toArray().map((v) => v.toFixed(4)).join(', ');
 
+// URL options for testing:
+//   ?quality=high|medium|low   force a quality level (otherwise it adapts to the device)
+//   ?heat=0.3                  starting heat
+//   ?capture=12                capture mode: step the scene frame by frame and show a strip of
+//                              12 frames, plus the measured render cost per frame
+//   &every=4                   simulation frames between captured frames (60 per second)
+//   &warmup=240                frames to run before capturing; &ramp=1 sweeps the heat 0 → 1
+const params = new URLSearchParams(window.location.search);
+const CAPTURE = Number(params.get('capture')) || 0;
+const QUALITY_LEVELS = ['low', 'medium', 'high'];
+const FORCED_QUALITY = QUALITY_LEVELS.includes(params.get('quality')) ? params.get('quality') : null;
+const DPR = { low: 1, medium: 1.25, high: 2 };
+
 export default function PotSpike() {
-  const [heat, setHeat] = useState(0.75);
+  const [heat, setHeat] = useState(() => Math.min(1, Math.max(0, Number(params.get('heat') ?? 0.75))));
+  const [quality, setQuality] = useState(FORCED_QUALITY ?? 'high');
+  const [sheet, setSheet] = useState(null);
   const heatRef = useRef(heat);
   heatRef.current = heat;
+  const fpsRef = useRef(null);
+
+  const step = (dir) =>
+    setQuality((q) => QUALITY_LEVELS[Math.min(2, Math.max(0, QUALITY_LEVELS.indexOf(q) + dir))]);
 
   return (
     <div className="spike">
       <Canvas
         shadows="soft"
-        dpr={[1, 2]}
+        dpr={CAPTURE ? 1 : Math.min(DPR[quality], window.devicePixelRatio || 1)}
+        frameloop={CAPTURE ? 'never' : 'always'}
         camera={{ position: [0, 3.5, 4.7], fov: 34 }}
-        gl={{ antialias: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
+        gl={{ antialias: false, preserveDrawingBuffer: !!CAPTURE, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
       >
-        <Scene heatRef={heatRef} />
+        {!FORCED_QUALITY && !CAPTURE && (
+          <PerformanceMonitor onDecline={() => step(-1)} onIncline={() => step(1)} flipflops={4} onFallback={() => setQuality('low')} />
+        )}
+        <Suspense fallback={null}>
+          <Scene heatRef={heatRef} />
+          {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
+        </Suspense>
         <OrbitControls
           target={[0, 0.9, 0]}
           enablePan={false}
@@ -62,25 +103,130 @@ export default function PotSpike() {
           minPolarAngle={0.5}
           maxPolarAngle={1.05}
           rotateSpeed={0.5}
-          autoRotate
+          autoRotate={!CAPTURE}
           autoRotateSpeed={0.35}
         />
-        <EffectComposer multisampling={0}>
-          <N8AO aoRadius={0.4} intensity={2.4} distanceFalloff={0.6} />
-          <DepthOfField target={[0, 1.2, 0]} worldFocusRange={4.5} bokehScale={4} />
-          <Bloom mipmapBlur luminanceThreshold={0.82} intensity={0.75} radius={0.65} />
-          <HueSaturation saturation={0.12} />
-          <SMAA />
-          <Vignette offset={0.3} darkness={0.6} />
-        </EffectComposer>
+        <Post quality={CAPTURE ? 'high' : quality} />
       </Canvas>
 
       <div className="spike-ui">
         <label htmlFor="heat">Heat</label>
         <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} onChange={(e) => setHeat(+e.target.value)} />
       </div>
+      <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
+      {sheet && (
+        <div className="spike-sheet">
+          <p>{sheet.note}</p>
+          <img src={sheet.url} alt="Captured frames" />
+        </div>
+      )}
     </div>
   );
+}
+
+// Effects get dropped one by one on slower devices; the scene itself stays the same.
+function Post({ quality }) {
+  if (quality === 'low') {
+    return (
+      <EffectComposer multisampling={0}>
+        <Bloom mipmapBlur luminanceThreshold={0.85} intensity={0.6} radius={0.6} />
+        <SMAA />
+      </EffectComposer>
+    );
+  }
+  return (
+    <EffectComposer multisampling={0}>
+      {quality === 'high' && <N8AO aoRadius={0.4} intensity={2.4} distanceFalloff={0.6} />}
+      {quality === 'high' && <DepthOfField target={[0, 1.2, 0]} worldFocusRange={4.5} bokehScale={4} />}
+      <Bloom mipmapBlur luminanceThreshold={0.92} intensity={0.7} radius={0.65} />
+      <HueSaturation saturation={0.12} />
+      <SMAA />
+      <Vignette offset={0.3} darkness={0.6} />
+    </EffectComposer>
+  );
+}
+
+function FpsMeter({ target, quality }) {
+  const frames = useRef(0);
+  const since = useRef(performance.now());
+  useFrame(() => {
+    frames.current++;
+    const now = performance.now();
+    if (now - since.current >= 1000 && target.current) {
+      const fps = Math.round((frames.current * 1000) / (now - since.current));
+      target.current.textContent = `${fps} fps · ${quality} quality`;
+      frames.current = 0;
+      since.current = now;
+    }
+  });
+  return null;
+}
+
+// Capture mode: run the scene on a fixed clock, grab frames, and lay them out
+// as one image, so motion can be reviewed even where the screen can't animate.
+function CaptureDirector({ heatRef, onDone }) {
+  const { advance, gl, size } = useThree();
+  useEffect(() => {
+    let cancelled = false;
+    const frames = CAPTURE;
+    const every = Number(params.get('every')) || 4;
+    const warmup = Number(params.get('warmup') ?? 240);
+    const ramp = params.get('ramp') === '1';
+    const dt = 1 / 60;
+    const yieldToBrowser = () => new Promise((r) => setTimeout(r, 0));
+    (async () => {
+      let t = 0;
+      for (let i = 0; i < warmup; i++) {
+        advance((t += dt));
+        if (i % 20 === 0) await yieldToBrowser();
+      }
+      const shots = [];
+      let cost = 0;
+      let costFrames = 0;
+      for (let f = 0; f < frames && !cancelled; f++) {
+        if (ramp) heatRef.current = f / Math.max(1, frames - 1);
+        for (let s = 0; s < every; s++) {
+          const start = performance.now();
+          advance((t += dt));
+          gl.getContext().readPixels(0, 0, 1, 1, gl.getContext().RGBA, gl.getContext().UNSIGNED_BYTE, new Uint8Array(4)); // wait for the GPU to finish
+          cost += performance.now() - start;
+          costFrames++;
+        }
+        shots.push({ url: gl.domElement.toDataURL('image/jpeg', 0.9), t, heat: heatRef.current });
+        await yieldToBrowser();
+      }
+      if (cancelled) return;
+      const cols = Number(params.get('cols')) || 4;
+      const cw = 480;
+      const ch = Math.round((cw * size.height) / size.width);
+      const rows = Math.ceil(shots.length / cols);
+      const canvas = document.createElement('canvas');
+      canvas.width = cols * cw;
+      canvas.height = rows * ch;
+      const ctx = canvas.getContext('2d');
+      for (let i = 0; i < shots.length; i++) {
+        const img = new Image();
+        img.src = shots[i].url;
+        await img.decode();
+        const x = (i % cols) * cw;
+        const y = Math.floor(i / cols) * ch;
+        ctx.drawImage(img, x, y, cw, ch);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(x, y, 150, 22);
+        ctx.fillStyle = '#fff';
+        ctx.font = '13px sans-serif';
+        ctx.fillText(`${i + 1}  t=${shots[i].t.toFixed(2)}s  heat ${shots[i].heat.toFixed(2)}`, x + 6, y + 15);
+      }
+      const ms = cost / costFrames;
+      const note = `${shots.length} frames, ${every} sim steps apart · render cost ${ms.toFixed(1)} ms/frame (about ${Math.min(999, Math.round(1000 / ms))} fps on this machine, ${size.width}×${size.height})`;
+      window.__capture = { note, ms, frames: shots.map((s) => s.url) };
+      onDone({ url: canvas.toDataURL('image/jpeg', 0.88), note });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [advance, gl, size, heatRef, onDone]);
+  return null;
 }
 
 function Scene({ heatRef }) {
@@ -115,31 +261,28 @@ function Scene({ heatRef }) {
   );
 }
 
-// --- a chunky butcher-block counter ---
+// --- butcher-block counter: Poly Haven "Oak Wood Planks" (CC0, Dimitrios Savva) ---
+const TEX = `${import.meta.env.BASE_URL}tex/`;
 function Counter() {
-  const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 });
-    m.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-           float board = floor(vW.z * 1.6);
-           float grain = sin(vW.x * 7.0 + sin(vW.z * 3.1 + board * 2.3) * 1.8 + board * 5.0) * 0.5 + 0.5;
-           vec3 light = vec3(0.86, 0.6, 0.36);
-           vec3 dark = vec3(0.66, 0.4, 0.21);
-           diffuseColor.rgb = mix(dark, light, grain * 0.7 + 0.3 * fract(board * 0.37));`
-        );
-    };
-    return m;
-  }, []);
+  const [map, normalMap, roughnessMap] = useTexture([
+    `${TEX}oak_wood_planks_diff_1k.jpg`,
+    `${TEX}oak_wood_planks_nor_gl_1k.jpg`,
+    `${TEX}oak_wood_planks_rough_1k.jpg`,
+  ]);
+  useMemo(() => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    for (const t of [map, normalMap, roughnessMap]) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(3.4, 2); // about 3 m of counter per tile repeat, so the planks are a believable size
+      t.anisotropy = 8;
+    }
+  }, [map, normalMap, roughnessMap]);
   return (
     <>
-      <RoundedBox args={[10, 0.6, 6]} radius={0.12} smoothness={4} position={[0, -0.3, 0]} material={material} receiveShadow />
+      <mesh position={[0, -0.3, 0]} receiveShadow>
+        <boxGeometry args={[10, 0.6, 6]} />
+        <meshStandardMaterial map={map} normalMap={normalMap} roughnessMap={roughnessMap} color="#ffe2c4" normalScale={[0.6, 0.6]} />
+      </mesh>
       <ContactShadows position={[0, 0.003, 0]} opacity={0.55} scale={7} blur={2.2} far={1.2} />
     </>
   );
@@ -154,18 +297,27 @@ function Burner({ heatRef }) {
     flameMat.uniforms.time.value = clock.elapsedTime;
     flameMat.uniforms.heat.value = THREE.MathUtils.lerp(flameMat.uniforms.heat.value, heatRef.current, 0.08);
   });
-  const iron = <meshStandardMaterial color="#1b1c1f" roughness={0.6} metalness={0.35} envMapIntensity={0.5} />;
+  const ironMat = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ color: '#141517', roughness: 0.58, metalness: 0.45, envMapIntensity: 0.3 });
+    withShineVariation(m, 9, 0.5);
+    return m;
+  }, []);
+  const iron = <primitive object={ironMat} attach="material" />;
   return (
     <group>
-      <mesh position={[0, 0.07, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.18, 1.26, 0.14, 64]} />
+      <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.0, 1.06, 0.1, 64]} />
+        {iron}
+      </mesh>
+      <mesh position={[0, 0.1, 0]} rotation-x={Math.PI / 2} castShadow>
+        <torusGeometry args={[0.98, 0.035, 12, 96]} />
         {iron}
       </mesh>
       <mesh position={[0, 0.17, 0]} castShadow>
         <cylinderGeometry args={[0.8, 0.84, 0.07, 64]} />
         {iron}
       </mesh>
-      <mesh position={[0, 0.146, 0]} rotation-x={-Math.PI / 2} material={glowMat}>
+      <mesh position={[0, 0.102, 0]} rotation-x={-Math.PI / 2} material={glowMat}>
         <planeGeometry args={[3, 3]} />
       </mesh>
       {Array.from({ length: count }, (_, i) => {
@@ -259,6 +411,8 @@ function Pot() {
     return new THREE.LatheGeometry(pts, 128);
   }, []);
   const red = <meshPhysicalMaterial color={POT_RED} roughness={0.3} clearcoat={1} clearcoatRoughness={0.1} />;
+  // enamel pots have a dark rim edge; it frames the water and breaks up the red
+  const rim = <meshPhysicalMaterial color="#26262b" roughness={0.38} metalness={0.2} clearcoat={0.6} clearcoatRoughness={0.25} />;
   return (
     <group>
       <mesh geometry={shell} castShadow receiveShadow>
@@ -267,7 +421,7 @@ function Pot() {
       {/* rolled rim */}
       <mesh position={[0, POT_H - 0.03, 0]} rotation-x={Math.PI / 2} castShadow>
         <torusGeometry args={[R_IN + 0.06, 0.075, 20, 128]} />
-        {red}
+        {rim}
       </mesh>
       {/* loop handles */}
       {[1, -1].map((s) => (
@@ -289,15 +443,24 @@ function PotMaterial() {
         .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\n' + SPECKLE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\n' + ENAMEL_SPECK + NOISE)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
            float rr = length(vLocal.xz);
            bool outside = rr > ${(R_IN + 0.02).toFixed(3)} || vLocal.y < 0.04;
            vec2 sp = vec2(atan(vLocal.z, vLocal.x) * 22.0, vLocal.y * 22.0);
-           vec3 inner = ${ENAMEL} * (1.0 - 0.5 * speckle(sp));
-           diffuseColor.rgb = outside ? vec3(${RED_LINEAR}) : inner;`
+           vec3 inner = enamelColor(${ENAMEL}, sp);
+           // the flame has scorched the bottom of the pot a little
+           vec3 red = vec3(${RED_LINEAR});
+           float scorch = smoothstep(0.3, 0.0, vLocal.y) * (0.7 + 0.3 * vnoise3(vLocal * 7.0));
+           vec3 outerColor = mix(red, red * vec3(0.32, 0.2, 0.18), scorch * 0.85);
+           diffuseColor.rgb = outside ? outerColor : inner;`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+           roughnessFactor *= 0.8 + 0.45 * vnoise3(vLocal * 5.0);`
         );
     };
     return m;
@@ -317,11 +480,12 @@ function Boil({ heatRef }) {
   const caustics = useMemo(() => createCaustics(gl, { bounds: BOUNDS, surfaceY: SURFACE_Y, floorY: FLOOR_Y, light: KEY_DIR.clone().negate().normalize() }), [gl]);
   const waterMat = useMemo(() => {
     const m = makeWaterMaterial(BOUNDS);
-    m.color.set('#c4f1ea'); // a little turquoise, so the water reads as water
+    m.color.set('#f1fbfb'); // almost clear: a strong tint dyed the eggs green
+    m.depthWrite = false; // lets the see-through bubbles underneath draw on top
     return m;
   }, []);
   const floorMat = useMemo(
-    () => makeFloorMaterial(caustics.texture, BOUNDS, { color: '#ffffff', roughness: 0.35 }, SPECKLE, ENAMEL, 22),
+    () => makeFloorMaterial(caustics.texture, BOUNDS, { color: '#ffffff', roughness: 0.35 }, ENAMEL_SPECK, ENAMEL, 22),
     [caustics]
   );
   useEffect(() => () => (sim.dispose(), caustics.dispose()), [sim, caustics]);
@@ -359,7 +523,7 @@ function Boil({ heatRef }) {
     const t = clock.elapsedTime;
 
     // bubbles form on the hot floor; more and bigger as the heat goes up
-    const rate = heat * heat * 160;
+    const rate = heat * heat * 105;
     let spawn = Math.floor(rate * dt) + (Math.random() < (rate * dt) % 1 ? 1 : 0);
     while (spawn-- > 0) {
       const b = take(state.bubbles);
@@ -472,7 +636,7 @@ function Boil({ heatRef }) {
 
     // a rolling boil keeps the whole surface moving
     if (Math.random() < heat * heat * 0.6) {
-      sim.drop(Math.random(), Math.random(), 0.05, (Math.random() - 0.5) * 0.016 * heat);
+      sim.drop(Math.random(), Math.random(), 0.05, (Math.random() - 0.5) * 0.011 * heat);
     }
 
     sim.step();
@@ -485,10 +649,11 @@ function Boil({ heatRef }) {
       const j = heat * heat;
       egg.rotation.z = Math.PI / 2 + Math.sin(t * (5 + k) + k) * 0.06 * j;
       egg.rotation.x = Math.cos(t * (4.3 + k) + k * 2) * 0.05 * j;
-      egg.position.y = FLOOR_Y + 0.22 + Math.abs(Math.sin(t * 7 + k)) * 0.012 * j;
+      egg.position.y = FLOOR_Y + 0.235 + Math.abs(Math.sin(t * 7 + k)) * 0.012 * j;
     });
   });
 
+  const eggMat = useMemo(() => makeEggMaterial(), []);
   const eggGeo = useMemo(() => {
     const pts = [];
     for (let k = 0; k <= 40; k++) {
@@ -498,7 +663,7 @@ function Boil({ heatRef }) {
       pts.push(new THREE.Vector2(r, y));
     }
     const g = new THREE.LatheGeometry(pts, 64);
-    g.scale(0.3, 0.3, 0.3);
+    g.scale(0.32, 0.32, 0.32);
     return g;
   }, []);
 
@@ -512,8 +677,8 @@ function Boil({ heatRef }) {
         [-0.34, 0.14, 0.5],
         [0.36, -0.16, -0.7],
       ].map(([x, z, ry], k) => (
-        <mesh key={k} ref={(m) => (eggs.current[k] = m)} geometry={eggGeo} position={[x, FLOOR_Y + 0.22, z]} rotation={[0, ry, Math.PI / 2]} castShadow receiveShadow>
-          <meshPhysicalMaterial color="#fff0dc" roughness={0.42} sheen={0.5} sheenColor="#fff6ea" clearcoat={0.15} />
+        <mesh key={k} ref={(m) => (eggs.current[k] = m)} geometry={eggGeo} position={[x, FLOOR_Y + 0.235, z]} rotation={[0, ry, Math.PI / 2]} castShadow receiveShadow>
+          <primitive object={eggMat} attach="material" />
         </mesh>
       ))}
 
@@ -528,7 +693,7 @@ function Boil({ heatRef }) {
 
       <instancedMesh ref={bloops} args={[null, null, MAX_BLOOPS]} frustumCulled={false}>
         <sphereGeometry args={[1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshPhysicalMaterial color="#e9fbf8" roughness={0.05} clearcoat={1} transparent opacity={0.55} />
+        <meshPhysicalMaterial color="#e9fbf8" roughness={0.08} clearcoat={0.6} transparent opacity={0.32} depthWrite={false} />
       </instancedMesh>
 
       <instancedMesh ref={droplets} args={[null, null, MAX_DROPLETS]} frustumCulled={false} castShadow>
@@ -544,11 +709,13 @@ function Boil({ heatRef }) {
   );
 }
 
-// Air bubbles under water: pale center, bright rim and a sharp highlight.
+// Air bubbles under water: see-through middle, bright silvery rim, a sharp highlight.
 function BubbleMaterial() {
   const m = useMemo(
     () =>
       new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
         vertexShader: /* glsl */ `
           varying vec3 vN;
           varying vec3 vV;
@@ -564,10 +731,10 @@ function BubbleMaterial() {
           varying vec3 vV;
           void main() {
             vec3 n = normalize(vN);
-            float f = pow(1.0 - abs(dot(n, vV)), 2.0);
-            float spec = pow(max(dot(reflect(-vV, n), normalize(vec3(-0.4, 0.9, 0.3))), 0.0), 30.0);
-            vec3 c = mix(vec3(0.82, 0.93, 0.92), vec3(1.3), f) + spec * 2.0;
-            gl_FragColor = vec4(c, 1.0);
+            float f = pow(1.0 - abs(dot(n, vV)), 1.6);
+            float spec = pow(max(dot(reflect(-vV, n), normalize(vec3(-0.4, 0.9, 0.3))), 0.0), 40.0);
+            vec3 c = mix(vec3(0.88, 0.95, 0.98), vec3(0.98), f) + spec * 0.9;
+            gl_FragColor = vec4(c, clamp(0.06 + f * 0.6 + spec * 0.6, 0.0, 0.85));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }
@@ -576,6 +743,44 @@ function BubbleMaterial() {
     []
   );
   return <primitive object={m} attach="material" />;
+}
+
+// Eggshell: warm white, with light glowing softly through the thin edges the way
+// it does through a real shell (a cheap stand-in for subsurface scattering).
+function makeEggMaterial() {
+  const m = new THREE.MeshPhysicalMaterial({ color: '#fbf1e4', roughness: 0.5, sheen: 0.35, sheenColor: '#fff3e2' });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + NOISE)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         roughnessFactor *= 0.85 + 0.3 * vnoise3(vViewPosition * 40.0);`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `float edge = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
+         outgoingLight += vec3(1.0, 0.62, 0.38) * edge * 0.22 + diffuseColor.rgb * vec3(0.06, 0.03, 0.01);
+         #include <opaque_fragment>`
+      );
+  };
+  return m;
+}
+
+// Adds gentle, noisy variation to how shiny a surface is.
+function withShineVariation(material, scale, amount) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObj;\n' + NOISE)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         roughnessFactor *= ${(1 - amount / 2).toFixed(3)} + ${amount.toFixed(3)} * vnoise3(vObj * ${scale.toFixed(1)});`
+      );
+  };
 }
 
 // --- steam: puffy, lit clouds that billow up and fade, like animated-film steam ---
@@ -598,7 +803,7 @@ function SteamPuffs({ heatRef }) {
     dt = Math.min(dt, 1 / 30);
     level.current = THREE.MathUtils.lerp(level.current, heatRef.current, 0.03);
     const amount = THREE.MathUtils.smoothstep(level.current, 0.2, 0.9);
-    const rate = amount * 22;
+    const rate = 4 + amount * 20;
     let spawn = Math.floor(rate * dt) + (Math.random() < (rate * dt) % 1 ? 1 : 0);
     while (spawn-- > 0) {
       const p = puffs.find((o) => !o.alive);
@@ -621,10 +826,10 @@ function SteamPuffs({ heatRef }) {
       p.x += Math.sin(t * 0.8 + p.seed) * dt * 0.12 + dt * 0.05;
       p.z += Math.cos(t * 0.7 + p.seed) * dt * 0.08;
       tmp.position.set(p.x, p.y, p.z);
-      tmp.scale.setScalar(p.size * (0.5 + k * 1.8));
+      tmp.scale.set(p.size * (0.4 + k * 1.6), p.size * (0.4 + k * 1.6) * (1.9 - amount * 0.7), 1);
       tmp.updateMatrix();
       mesh.current.setMatrixAt(n, tmp.matrix);
-      alpha.array[n] = Math.sin(Math.min(1, k * 4) * Math.PI * 0.5) * (1 - k) * 0.75 * (0.4 + amount * 0.6);
+      alpha.array[n] = Math.sin(Math.min(1, k * 4) * Math.PI * 0.5) * (1 - k) * (0.18 + amount * 0.6);
       n++;
     }
     mesh.current.count = n;
@@ -655,10 +860,10 @@ function makePuffMaterial() {
         vAlpha = aAlpha;
         vSeed = float(gl_InstanceID) * 1.73;
         vec3 center = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        float scale = length(instanceMatrix[0].xyz);
+        vec2 scale = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
         vRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        vec3 world = center + (vRight * position.x + vUp * position.y) * scale;
+        vec3 world = center + vRight * position.x * scale.x + vUp * position.y * scale.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }
     `,
@@ -687,7 +892,7 @@ function makePuffMaterial() {
         vec3 col = mix(vec3(0.62, 0.7, 0.82), vec3(1.0, 0.96, 0.9), lit);
         // break the round edge up into billowy cloud
         float cloud = fbm(p * 1.8 + vec2(vSeed, vSeed * 0.7) + vec2(0.0, -time * 0.25));
-        float a = vAlpha * smoothstep(1.0, 0.1, r2) * smoothstep(0.3, 0.7, cloud + (1.0 - r2) * 0.35);
+        float a = vAlpha * smoothstep(1.0, 0.1, r2) * smoothstep(0.38, 0.78, cloud + (1.0 - r2) * 0.3);
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
