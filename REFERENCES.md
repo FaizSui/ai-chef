@@ -63,3 +63,15 @@ These are about mood, polish and how they feel to play, not about cooking.
 
 1. **School laptops.** Which of these run smoothly on a cheap Chromebook? That decides whether WebGPU-Ocean is allowed or whether we stay on WebGL.
 2. **Stylized or realistic?** Messenger is soft and stylized; WebGL Water and WebGPU-Ocean are realistic. Mixing the two usually looks wrong, so we pick one.
+
+## Guided simulation references (Dec 18)
+We borrow how these work, not their art, characters or layouts.
+
+| Reference | What it does better than our egg page |
+|---|---|
+| [What happens when you give blood?](https://blood-donation.com/) (three.js, in the browser) | Guides you through a real process in one continuous modeled place. One short card at a time, five dots for progress, no other panels. Its maker says most of the time went into modeling the scene. |
+| [KuloNiku: Bowl Up!](https://store.steampowered.com/app/3357960/KuloNiku_Bowl_Up/) (PC game) | Cooking by hand at a close-up station: knife, ladle, pan, torch. The counter fills the screen with props, and a cooking meter sits right above the food. |
+| [Venba](https://store.steampowered.com/app/1491670/Venba/) (PC game) | Top-down cooking with every ingredient laid out around the pot, and almost no interface. |
+| [Messenger](https://messenger.abeto.co/) (three.js, in the browser) | One strong art style applied to everything, down to the buttons. |
+
+What ours lacks: things to do with your hands, props and a surface, and information shown on objects instead of in panels.
