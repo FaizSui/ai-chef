@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { THERMAL } from './thermal.js';
 import * as THREE from 'three';
 import { Effect, BlendFunction } from 'postprocessing';
 import { Environment, Lightformer } from '@react-three/drei';
@@ -21,6 +23,7 @@ class PageCompositeEffect extends Effect {
       'PageComposite',
       /* glsl */ `
       uniform float exposure;
+      uniform float thermal;
       vec3 filmCurve(vec3 c) { // ACES fit by Stephen Hill, the one three.js uses
         c *= exposure / 0.6;
         c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
@@ -37,13 +40,19 @@ class PageCompositeEffect extends Effect {
         float a = clamp(texture2D(inputBuffer, uv).a, 0.0, 1.0);
         a = max(a, clamp(max(c.r, max(c.g, c.b)) * 0.8, 0.0, 1.0));
         if (a < 0.002) { outputColor = vec4(0.0); return; }
+        vec3 raw = clamp(c / a, 0.0, 1.0);
         c = filmCurve(c / a);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(c, c * vec3(1.05, 1.01, 0.93), smoothstep(0.35, 0.9, l) * 0.6); // warm highlights
         c = clamp(mix(vec3(l), c, 1.08), 0.0, 1.0);
+        // The thermal camera skips the film look so its colors match the scale exactly,
+        // and gets a sensor's faint lines and grain instead.
+        float line = 0.965 + 0.035 * sin(gl_FragCoord.y * 2.1);
+        float grain = fract(sin(dot(floor(gl_FragCoord.xy / 2.0) + floor(time * 24.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        c = mix(c, clamp(raw * line * (1.0 + grain * 0.07), 0.0, 1.0), thermal);
         outputColor = vec4(toLinear(toScreen(c) * a), a);
       }`,
-      { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['exposure', new THREE.Uniform(exposure)]]) }
+      { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['exposure', new THREE.Uniform(exposure)], ['thermal', THERMAL]]) }
     );
   }
 }
@@ -95,21 +104,26 @@ export function PageShadow({ radius = 1.6, color = '#032026' }) {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { tint: { value: new THREE.Color(color) } },
+        uniforms: { tint: { value: new THREE.Color(color) }, fade: { value: 1 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform vec3 tint; varying vec2 vUv;
+        fragmentShader: `uniform vec3 tint; uniform float fade; varying vec2 vUv;
           void main(){
             float r = length(vUv - 0.5) * 2.0;
-            gl_FragColor = vec4(tint, 0.62 * pow(1.0 - smoothstep(0.35, 1.0, r), 1.6));
+            gl_FragColor = vec4(tint, fade * 0.62 * pow(1.0 - smoothstep(0.35, 1.0, r), 1.6));
           }`,
       }),
     [color]
   );
+  // a thermal camera can't see shadows
+  const cast = useMemo(() => new THREE.ShadowMaterial({ color, opacity: 0.36 }), [color]);
+  useFrame(() => {
+    cast.opacity = 0.36 * (1 - THERMAL.value);
+    contact.uniforms.fade.value = 1 - THERMAL.value;
+  });
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow material={cast}>
         <planeGeometry args={[24, 24]} />
-        <shadowMaterial color={color} opacity={0.36} />
       </mesh>
       <mesh position={[0, 0.004, 0]} rotation-x={-Math.PI / 2} material={contact} renderOrder={1}>
         <planeGeometry args={[radius * 2, radius * 2]} />

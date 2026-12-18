@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { THERMAL, THERMAL_GLSL, thermalUniforms, withThermal } from './thermal.js';
 import { FLOOR_Y, POT_H, R_IN, SURFACE_Y } from './dims.js';
 
 // "Look inside": the red enamel drains away from the top and leaves glass, so
@@ -16,11 +17,13 @@ export function useViews(game) {
     game.look += THREE.MathUtils.clamp(game.lookTarget - game.look, -step, step);
     game.above += THREE.MathUtils.clamp(game.aboveTarget - game.above, -step, step);
     const k = THREE.MathUtils.smoothstep(game.look, 0, 1);
+    THERMAL.value = k;
     CUT.value = THREE.MathUtils.lerp(POT_H + 0.1, CUT_LOW, k);
   });
 }
 
 const glassFragment = /* glsl */ `
+  ${THERMAL_GLSL}
   uniform float cut;
   uniform float strength;
   varying vec3 vN;
@@ -38,7 +41,9 @@ const glassFragment = /* glsl */ `
     vec2 pane = smoothstep(vec2(0.02), vec2(0.035), abs(q)) * (1.0 - smoothstep(vec2(0.17), vec2(0.19), abs(q)));
     float glint = pane.x * pane.y * step(0.3, dot(r, at)) * step(n.x, 0.0) * (gl_FrontFacing ? 1.0 : 0.0);
     float a = (0.045 + 0.6 * edge) * strength + glint * 0.3;
-    gl_FragColor = vec4(mix(vec3(0.72, 0.95, 0.98), vec3(1.15, 1.08, 0.95), glint), a);
+    glint *= 1.0 - thermal;
+    vec3 c = mix(vec3(0.72, 0.95, 0.98), vec3(1.15, 1.08, 0.95), glint);
+    gl_FragColor = vec4(mix(c, heatColor(waterF * 0.9 + 90.0 * burnerHeat * smoothstep(0.4, 0.1, vY)), thermal), a);
   }
 `;
 const vertex = /* glsl */ `
@@ -65,15 +70,16 @@ export function GlassPot({ game }) {
   }, []);
   const [back, front, water] = useMemo(() => {
     const glass = (side, strength) =>
-      new THREE.ShaderMaterial({ uniforms: { cut: CUT, strength: { value: strength } }, vertexShader: vertex, fragmentShader: glassFragment, transparent: true, depthWrite: false, side });
+      new THREE.ShaderMaterial({ uniforms: { cut: CUT, strength: { value: strength }, ...thermalUniforms() }, vertexShader: vertex, fragmentShader: glassFragment, transparent: true, depthWrite: false, side });
     return [
       glass(THREE.BackSide, 0.55),
       glass(THREE.FrontSide, 1),
       // The body of water seen from the side: denser where you look through more of it.
       new THREE.ShaderMaterial({
-        uniforms: { cut: CUT },
+        uniforms: { cut: CUT, ...thermalUniforms() },
         vertexShader: vertex,
         fragmentShader: /* glsl */ `
+          ${THERMAL_GLSL}
           uniform float cut;
           varying vec3 vN;
           varying vec3 vW;
@@ -85,13 +91,15 @@ export function GlassPot({ game }) {
             float a = 1.0 - exp(-through * 0.24);
             float top = smoothstep(${(SURFACE_Y - 0.035).toFixed(3)}, ${SURFACE_Y.toFixed(3)}, vY);
             vec3 c = mix(vec3(0.06, 0.4, 0.46), vec3(0.16, 0.56, 0.6), smoothstep(0.1, 0.84, vY));
-            gl_FragColor = vec4(mix(c, vec3(0.8, 0.97, 0.98), top * 0.7), a + top * 0.35);
+            c = mix(c, vec3(0.8, 0.97, 0.98), top * 0.7);
+            gl_FragColor = vec4(mix(c, heatColor(waterF - 34.0), thermal), mix(a + top * 0.35, 0.2 + top * 0.4, thermal));
           }`,
         transparent: true,
         depthWrite: false,
       }),
     ];
   }, []);
+  const base = useMemo(() => withThermal(new THREE.MeshStandardMaterial({ color: '#7d1712', roughness: 0.5 }), 'mix(waterF, 330.0, burnerHeat)'), []);
   useFrame(() => {
     group.current.visible = game.look > 0.001;
   });
@@ -104,9 +112,8 @@ export function GlassPot({ game }) {
       </mesh>
       <mesh geometry={wall} material={front} renderOrder={6} />
       {/* closes the cut edge of the solid base */}
-      <mesh position={[0, CUT_LOW - 0.002, 0]} rotation-x={-Math.PI / 2} receiveShadow>
+      <mesh position={[0, CUT_LOW - 0.002, 0]} rotation-x={-Math.PI / 2} material={base} receiveShadow>
         <ringGeometry args={[R_IN - 0.08, R_IN + 0.085, 96]} />
-        <meshStandardMaterial color="#7d1712" roughness={0.5} />
       </mesh>
     </group>
   );

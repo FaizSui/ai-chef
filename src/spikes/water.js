@@ -8,6 +8,8 @@ import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer
 // from threejs-water (MIT, (c) 2011 Evan Wallace, (c) 2026 Yong Su):
 // https://github.com/jeantimex/threejs-water
 
+import { THERMAL_GLSL, thermalUniforms } from './thermal.js';
+
 export const SIM = 128; // cells per side
 export const MAX_DROPS = 16;
 export const MAX_OBJECTS = 3;
@@ -114,6 +116,7 @@ export function makeWaterMaterial(bounds) {
   material.defines = { ...material.defines, USE_UV: '', SIM: SIM.toFixed(1), BOUNDS: bounds.toFixed(3) };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.heightmap = material.userData.heightmap;
+    Object.assign(shader.uniforms, thermalUniforms());
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D heightmap;')
       .replace(
@@ -128,7 +131,15 @@ export function makeWaterMaterial(bounds) {
          #endif`
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.xy, texture2D(heightmap, uv).x);');
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${THERMAL_GLSL}`)
+      .replace(
+        '#include <opaque_fragment>',
+        `float facing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+         outgoingLight = mix(outgoingLight, heatColor(waterF) * (0.45 + 0.55 * facing), thermal * 0.62);
+         #include <opaque_fragment>`
+      )
+      .replace(
       '#include <clipping_planes_fragment>',
       '#include <clipping_planes_fragment>\nif (length(vUv - 0.5) > 0.493) discard;'
     );
@@ -224,11 +235,12 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
   material.onBeforeCompile = (shader) => {
     shader.uniforms.caustics = { value: causticsTexture };
     shader.uniforms.causticStrength = material.userData.strength;
+    Object.assign(shader.uniforms, thermalUniforms());
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D caustics;\nuniform float causticStrength;\nvarying vec3 vWorld;\n' + speckleGlsl)
+      .replace('#include <common>', '#include <common>\nuniform sampler2D caustics;\nuniform float causticStrength;\nvarying vec3 vWorld;\n' + THERMAL_GLSL + speckleGlsl)
       .replace(
         '#include <color_fragment>',
         speckleGlsl
@@ -243,6 +255,7 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
          float c = texture2D(caustics, cuv).r;
          gl_FragColor.rgb += diffuseColor.rgb * vec3(0.02, 0.13, 0.16); // bounced light, tinted by the water above
          gl_FragColor.rgb += vec3(1.0, 0.95, 0.82) * max(c - 0.2, 0.0) * causticStrength * 1.4;
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, heatColor(waterF + 60.0 * burnerHeat) * (0.75 + 0.25 * clamp(c, 0.0, 1.0)), thermal);
          #include <dithering_fragment>`
       );
   };

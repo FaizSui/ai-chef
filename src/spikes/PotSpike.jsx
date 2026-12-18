@@ -4,8 +4,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
 import { BOUNDS, FLOOR_Y, POT_H, POT_Y, R_IN, SURFACE_Y, createGame } from './dims.js';
-import { Eggs, EGG_COUNT, HEAT_STOPS } from './Eggs.jsx';
+import { Eggs, EGG_COUNT } from './Eggs.jsx';
+import { Probe } from './Probe.jsx';
+import { Monitor } from './Monitor.jsx';
+import { Knob } from './Knob.jsx';
+import { ORDERS, firstOrder, nextOrder, serve } from './orders.js';
+import { createAudio } from './audio.js';
 import { CUT, GlassPot, useViews } from './GlassPot.jsx';
+import { FLAME, HEAT_STOPS, THERMAL_GLSL, WATER_F, thermalUniforms, withThermal } from './thermal.js';
 import { PageComposite, PageShadow, StudioLights } from './pageStage.jsx';
 import { formatClock } from '../data/eggheat.js';
 
@@ -19,8 +25,6 @@ import { formatClock } from '../data/eggheat.js';
 // Caustics use a steeper light than the scene's key light, so the pattern lands
 // on the part of the pot floor you can see.
 const CAUSTIC_LIGHT = new THREE.Vector3(0.2, -1, 0.25).normalize();
-// The burner's state, shared by everything the flames light up.
-const FLAME = { time: { value: 0 }, heat: { value: 0.75 } };
 
 // Soft, chunky speckles in the cream enamel. A pattern under the water is what
 // makes the water's bending of light visible.
@@ -80,17 +84,7 @@ const OFF = new Set((params.get('off') || '').split(','));
 const START = { eggs: Math.min(3, Number(params.get('eggs')) || 0), cook: Number(params.get('cook')) || 0 };
 const DPR = { low: 1, medium: 1.25, high: 2 };
 
-const NOTES = {
-  start: { title: 'Firm white, runny yolk', text: 'That’s the goal. Drag an egg into the water to start.' },
-  cooking: { title: 'It’s cooking', text: 'Drag it out when you think it’s ready. Look inside to watch the heat move in.' },
-};
-const RESULTS = {
-  'runny-white': { title: 'Too soon', text: 'The white next to the yolk never got hot enough to set. Leave the next one in longer.' },
-  jammy: { title: 'You got it', text: 'The white is firm, but the heat hadn’t reached the middle of the yolk yet, so it’s still runny.' },
-  fudgy: { title: 'So close', text: 'The yolk is thick all the way through. Take the next one out about a minute sooner.' },
-  hard: { title: 'Hard-boiled', text: 'The heat made it all the way to the middle, so the whole yolk is firm. Try for a runny one.' },
-  green: { title: 'Overcooked', text: 'Iron from the yolk and sulfur from the white made that green ring. It’s safe to eat, just not pretty.' },
-};
+const BEST_KEY = 'aichef:eggs-best';
 
 export default function PotSpike() {
   const [heat, setHeat] = useState(() => Math.min(1, Math.max(0, Number(params.get('heat') ?? 0.75))));
@@ -101,40 +95,108 @@ export default function PotSpike() {
   heatRef.current = heat;
   const fpsRef = useRef(null);
   const tags = useRef([]);
+  const probe = useRef(null);
   const waterRef = useRef(null);
+  const clockRef = useRef(null);
   const game = useMemo(() => {
     const g = createGame();
     if (params.get('look') === '1') g.look = g.lookTarget = 1;
     if (params.get('above') === '1') g.above = g.aboveTarget = 1;
+    if (START.eggs) g.focus = 0;
+    g.audio = createAudio();
     return g;
   }, []);
-  const [inside, setInside] = useState(game.lookTarget === 1);
+
+  const [thermal, setThermal] = useState(game.lookTarget === 1);
   const [above, setAbove] = useState(game.aboveTarget === 1);
+  const [muted, setMuted] = useState(game.audio.muted);
   const [inWater, setInWater] = useState(START.eggs);
-  const [note, setNote] = useState(START.eggs ? NOTES.cooking : NOTES.start);
+  const [order, setOrder] = useState(firstOrder);
+  const [served, setServed] = useState(null); // { right, title, why, points }
+  const [flash, setFlash] = useState(false); // show the result over a running clock
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(() => Number(localStorage.getItem(BEST_KEY)) || 0);
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+
+  // browsers only allow sound after a click or key press
+  useEffect(() => {
+    if (import.meta.env.DEV) window.__game = game; // for testing from the console
+    const wake = () => game.audio.start();
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, [game]);
 
   const onEgg = (e) => {
     if (e.kind === 'count') setInWater(e.count);
-    if (e.kind === 'in') setNote(NOTES.cooking);
-    if (e.kind === 'result') setNote({ ...RESULTS[e.result], time: formatClock(e.time) });
+    if (e.kind === 'in' && served && !served.right) setServed(null);
+    if (e.kind === 'result') {
+      const r = serve(order, e.result);
+      if (r.right) {
+        const run = streak + 1;
+        r.points = 100 * Math.min(5, run);
+        const total = score + r.points;
+        setStreak(run);
+        setScore(total);
+        if (total > best) {
+          setBest(total);
+          localStorage.setItem(BEST_KEY, String(total));
+        }
+        game.audio.win();
+        game.celebrate(e.pos);
+        later(() => {
+          setOrder(nextOrder(order));
+          setServed(null);
+        }, 4200);
+      } else {
+        setStreak(0);
+        game.audio.miss();
+      }
+      setServed(r);
+      setFlash(true);
+      later(() => setFlash(false), 2600);
+    }
   };
-  const toggleInside = () => {
-    game.lookTarget = inside ? 0 : 1;
-    setInside(!inside);
+  const view = (up) => {
+    game.audio.press();
+    game.aboveTarget = up ? 1 : 0;
+    setAbove(up);
   };
-  const toggleAbove = () => {
-    game.aboveTarget = above ? 0 : 1;
-    setAbove(!above);
+  const toggleThermal = () => {
+    game.audio.camera();
+    game.lookTarget = thermal ? 0 : 1;
+    setThermal(!thermal);
   };
 
-  const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Gentle simmer' : heat < 0.8 ? 'Boiling' : 'Rolling boil';
+  const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Simmer' : heat < 0.8 ? 'Boil' : 'Rolling boil';
+  const clock = inWater > 0 && !flash;
+  const want = ORDERS[order.kind];
 
   return (
-    <main className={`sim-page ${ready ? 'is-ready' : ''}`}>
-      <a className="sim-home" href="./">
-        AI Chef
-      </a>
-      <h1 className="sim-title">Perfect boiled eggs</h1>
+    <main
+      className={`sim-page ${ready ? 'is-ready' : ''} ${thermal ? 'is-thermal' : ''} ${inWater > 0 ? 'is-cooking' : ''}`}
+      onPointerMove={(e) => {
+        game.pointer.x = e.clientX;
+        game.pointer.y = e.clientY;
+        game.pointer.over = e.target.tagName === 'CANVAS';
+      }}
+      onPointerLeave={() => (game.pointer.over = false)}
+    >
+      <h1 className="visually-hidden">Perfect boiled eggs</h1>
+
+      {/* the biggest thing on the page is whatever matters right now */}
+      <div className={`sim-big ${served && !clock ? (served.right ? 'is-right' : 'is-wrong') : ''}`}>
+        <span ref={clockRef} hidden={!clock} aria-hidden="true" />
+        <span hidden={clock} key={served ? served.title : 'title'} aria-live="polite">
+          {served ? served.title : score ? 'Next order' : 'Perfect boiled eggs'}
+        </span>
+      </div>
 
       <div className="sim-canvas">
         <Canvas
@@ -147,7 +209,8 @@ export default function PotSpike() {
         >
           {!FORCED_QUALITY && !CAPTURE && <QualityGovernor quality={quality} setQuality={setQuality} />}
           <Suspense fallback={null}>
-            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} waterRef={waterRef} />
+            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} waterRef={waterRef} clockRef={clockRef} />
+            <Probe game={game} label={probe} />
             <CameraRig game={game} onReady={() => setReady(true)} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
@@ -155,6 +218,17 @@ export default function PotSpike() {
         </Canvas>
       </div>
 
+      <div className="sim-scope" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <p className="sim-probe" ref={probe} aria-hidden="true">
+        <i />
+        <b />
+        <span />
+      </p>
       <div className="sim-tags" aria-hidden="true">
         {Array.from({ length: EGG_COUNT }, (_, i) => (
           <p key={i} ref={(el) => (tags.current[i] = el)}>
@@ -164,41 +238,85 @@ export default function PotSpike() {
         ))}
       </div>
 
-      <section className="sim-note" aria-live="polite">
-        <h2>{note.title}</h2>
-        {note.time && <p className="sim-note-time">{note.time} in the water</p>}
-        <p>{note.text}</p>
+      <header className="sim-top">
+        <a href="./">AI Chef</a>
+        <dl>
+          <div>
+            <dt>Best</dt>
+            <dd>{best}</dd>
+          </div>
+          <div>
+            <dt>Score</dt>
+            <dd key={score}>{score}</dd>
+          </div>
+          {streak > 1 && (
+            <div className="sim-streak">
+              <dt>In a row</dt>
+              <dd key={streak}>{streak}</dd>
+            </div>
+          )}
+        </dl>
+        <button type="button" className="sim-sound" aria-pressed={!muted} onClick={() => setMuted(game.audio.toggle())}>
+          {muted ? 'Sound off' : 'Sound on'}
+        </button>
+      </header>
+
+      <section className={`sim-ticket ${served ? (served.right ? 'is-right' : 'is-wrong') : ''}`} key={order.number} aria-label="Current order">
+        <p className="sim-ticket-number">Order {order.number}</p>
+        <div className="sim-ticket-body">
+          <EggPicture yolk={want.yolk} shine={want.shine} />
+          <div>
+            <h2>{want.name}</h2>
+            <p>{want.want}</p>
+          </div>
+        </div>
+        {served && <p className="sim-stamp">{served.right ? `+${served.points}` : 'Try again'}</p>}
       </section>
 
-      <div className="sim-controls">
-        {inWater > 0 ? (
-          <button type="button" className="sim-button" onClick={() => game.lift()}>
-            Take an egg out
-          </button>
-        ) : (
-          <button type="button" className="sim-button" onClick={() => game.toss()}>
-            Drop an egg in
-          </button>
-        )}
-        <div className="sim-heat">
-          <label htmlFor="heat">{level}</label>
-          <output htmlFor="heat" ref={waterRef} />
-          <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} aria-label="Heat" aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />
-        </div>
-        <button type="button" className="sim-button" aria-pressed={inside} onClick={toggleInside}>
-          {inside ? 'Close it up' : 'Look inside'}
-        </button>
-        <button type="button" className="sim-button" aria-pressed={above} onClick={toggleAbove}>
-          {above ? 'From the side' : 'From above'}
-        </button>
-        {inside && (
-          <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
-            <span>40°F</span>
-            <i />
-            <span>212°F</span>
+      <aside className="sim-side">
+        <Monitor game={game} />
+        {served && (
+          <p className="sim-why" aria-live="polite">
+            {served.why}
           </p>
         )}
+        <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
+          <span>40°F</span>
+          <i />
+          <span>212°F</span>
+        </p>
+      </aside>
+
+      <div className="sim-console">
+        {/* both buttons always stay put, so the knob never moves under your hand */}
+        <div className="sim-actions">
+        <button type="button" className={`sim-action ${inWater ? 'is-second' : ''}`} disabled={inWater >= EGG_COUNT} onClick={() => (game.audio.press(), game.toss())}>
+          {inWater ? 'Add another' : 'Drop an egg in'}
+        </button>
+        <button type="button" className={`sim-action ${inWater ? '' : 'is-second'}`} disabled={!inWater} onClick={() => (game.audio.press(), game.lift())}>
+          Take it out
+        </button>
+        </div>
+        <div className="sim-burner">
+          <Knob value={heat} onChange={setHeat} onTick={() => game.audio.tick()} label={level} />
+          <p className="sim-led">
+            <output ref={waterRef}>212°F</output>
+            <span>{level}</span>
+          </p>
+        </div>
+        <div className="sim-views" role="group" aria-label="Camera">
+          <button type="button" aria-pressed={!above} onClick={() => view(false)}>
+            Side
+          </button>
+          <button type="button" aria-pressed={above} onClick={() => view(true)}>
+            Above
+          </button>
+          <button type="button" className="sim-thermal" aria-pressed={thermal} onClick={toggleThermal}>
+            Thermal
+          </button>
+        </div>
       </div>
+
       <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
       {sheet && !STILL && (
         <div className="spike-sheet">
@@ -207,6 +325,61 @@ export default function PotSpike() {
         </div>
       )}
     </main>
+  );
+}
+
+// What the customer wants, as a picture.
+function EggPicture({ yolk, shine }) {
+  return (
+    <svg viewBox="0 0 60 74" aria-hidden="true">
+      <path d="M30 3 C46 3 57 26 57 43 C57 61 45 71 30 71 C15 71 3 61 3 43 C3 26 14 3 30 3 Z" fill="#fffdf6" stroke="#d9c6a3" strokeWidth="2.5" />
+      <circle cx="30" cy="44" r="16.5" fill={yolk} />
+      {shine && <ellipse cx="24.5" cy="37.5" rx="5" ry="3" fill="#fff" opacity="0.75" transform="rotate(-28 24.5 37.5)" />}
+    </svg>
+  );
+}
+
+// A burst of gold when an order is right.
+const SPARKS = 46;
+function Sparks({ game }) {
+  const mesh = useRef();
+  const list = useMemo(() => Array.from({ length: SPARKS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0 })), []);
+  const tmp = useMemo(() => new THREE.Object3D(), []);
+  game.celebrate = (at) => {
+    for (const o of list) {
+      const a = Math.random() * Math.PI * 2;
+      const out = 0.5 + Math.random() * 1.6;
+      o.life = 1;
+      o.p.copy(at).add(tmp.position.set(0, 0.3, 0));
+      o.v.set(Math.cos(a) * out, 2.4 + Math.random() * 2.6, Math.sin(a) * out);
+      o.s = 0.025 + Math.random() * 0.05;
+    }
+  };
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 1 / 30);
+    let n = 0;
+    for (const o of list) {
+      if (o.life <= 0) continue;
+      o.life -= dt / 1.5;
+      o.v.y -= 7 * dt;
+      o.p.addScaledVector(o.v, dt);
+      if (o.p.y < 0.04) {
+        o.p.y = 0.04;
+        o.v.multiplyScalar(0.5).setY(Math.abs(o.v.y) * 0.5);
+      }
+      tmp.position.copy(o.p);
+      tmp.scale.setScalar(o.s * Math.min(1, Math.max(0, o.life) * 3));
+      tmp.updateMatrix();
+      mesh.current.setMatrixAt(n++, tmp.matrix);
+    }
+    mesh.current.count = n;
+    mesh.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={mesh} args={[null, null, SPARKS]} frustumCulled={false}>
+      <sphereGeometry args={[1, 12, 8]} />
+      <meshStandardMaterial color="#ffb21a" emissive="#ff9a00" emissiveIntensity={0.9} roughness={0.3} />
+    </instancedMesh>
   );
 }
 
@@ -399,7 +572,7 @@ function CaptureDirector({ heatRef, onDone }) {
   return null;
 }
 
-function Scene({ heatRef, game, tags, onEgg, waterRef }) {
+function Scene({ heatRef, game, tags, onEgg, waterRef, clockRef }) {
   useViews(game);
   // The water warms and cools toward what the burner can hold, and never goes
   // past 212°F, where it boils. How hard it bubbles follows from both.
@@ -408,17 +581,28 @@ function Scene({ heatRef, game, tags, onEgg, waterRef }) {
     const holds = heat < 0.06 ? 75 : Math.min(212, 145 + heat * 160);
     const rate = holds > game.waterF ? 0.12 + heat * 0.5 : 0.09;
     game.waterF += (holds - game.waterF) * (1 - Math.exp(-rate * Math.min(dt, 0.1)));
+    WATER_F.value = game.waterF;
     game.boil.current = heat * THREE.MathUtils.smoothstep(game.waterF, 160, 210);
     if (waterRef.current) {
       const text = `${Math.round(game.waterF)}°F`;
       if (waterRef.current.textContent !== text) waterRef.current.textContent = text;
     }
+    // the big clock follows the newest egg in the water
+    let e = game.eggs[game.focus];
+    if (e?.state !== 'water') e = game.eggs.find((o) => o.state === 'water');
+    if (e) {
+      game.focus = e.i;
+      const text = formatClock(e.time);
+      if (clockRef.current && clockRef.current.textContent !== text) clockRef.current.textContent = text;
+    }
+    game.audio?.update(dt, FLAME.heat.value, game.boil.current);
   });
   return (
     <>
       <StudioLights />
       <PageShadow />
       <Burner heatRef={heatRef} />
+      <Sparks game={game} />
       <Eggs game={game} tags={tags} onEgg={onEgg} start={START} />
       <group position={[0, POT_Y, 0]}>
         <Pot />
@@ -442,7 +626,7 @@ function Burner({ heatRef }) {
   const ironMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: '#141517', roughness: 0.58, metalness: 0.45, envMapIntensity: 0.3 });
     withShineVariation(m, 9, 0.5);
-    return m;
+    return withThermal(m, 'mix(75.0, mix(430.0, 105.0, smoothstep(0.5, 1.2, length(tw.xz))), burnerHeat * 0.4 + 0.6 * step(0.05, burnerHeat))');
   }, []);
   const iron = <primitive object={ironMat} attach="material" />;
   return (
@@ -486,7 +670,7 @@ function Burner({ heatRef }) {
 
 function makeFlameMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: FLAME,
+    uniforms: { ...FLAME, ...thermalUniforms() },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -509,13 +693,14 @@ function makeFlameMaterial() {
       }
     `,
     fragmentShader: /* glsl */ `
+      ${THERMAL_GLSL}
       uniform float heat;
       varying float vY;
       void main() {
         vec3 core = vec3(0.12, 0.55, 2.4);
         vec3 tip = vec3(0.05, 0.14, 1.3);
         float a = pow(clamp(1.0 - vY, 0.0, 1.0), 1.3) /* clamp: edge smoothing can push vY past 1, and pow of a negative is invalid */ * smoothstep(0.0, 0.06, vY);
-        gl_FragColor = vec4(mix(core, tip, vY) * a * heat, 0.0);
+        gl_FragColor = vec4(mix(mix(core, tip, vY), vec3(1.0, 0.95, 0.82), thermal) * a * heat, 0.0);
       }
     `,
   });
@@ -524,18 +709,18 @@ function makeFlameMaterial() {
 // A soft blue pool of light on the burner, painted on (a real light would shine into the pot).
 function makeGlowMaterial(flameMat) {
   return new THREE.ShaderMaterial({
-    uniforms: { heat: flameMat.uniforms.heat, time: flameMat.uniforms.time },
+    uniforms: { heat: FLAME.heat, time: FLAME.time, ...thermalUniforms() },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     premultipliedAlpha: true,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float heat; uniform float time; varying vec2 vUv;
+    fragmentShader: `uniform float heat; uniform float time; uniform float thermal; varying vec2 vUv;
       void main(){
         float r = length(vUv - 0.5) * 2.0;
         float ring = exp(-pow((r - 0.55) / 0.2, 2.0));
         float flicker = 0.9 + 0.1 * sin(time * 17.0);
-        gl_FragColor = vec4(vec3(0.3, 0.5, 1.0) * ring * heat * 0.2 * flicker, 0.0);
+        gl_FragColor = vec4(vec3(0.3, 0.5, 1.0) * ring * heat * 0.2 * flicker * (1.0 - thermal), 0.0);
       }`,
   });
 }
@@ -554,9 +739,16 @@ function Pot() {
     pts.push(new THREE.Vector2(R_IN, POT_H - 0.04), new THREE.Vector2(R_IN, FLOOR_Y + 0.08), new THREE.Vector2(R_IN - 0.08, FLOOR_Y), new THREE.Vector2(0, FLOOR_Y));
     return new THREE.LatheGeometry(pts, 128);
   }, []);
-  const red = <meshPhysicalMaterial color={POT_RED} roughness={0.3} clearcoat={1} clearcoatRoughness={0.1} />;
+  const [redMat, rimMat] = useMemo(
+    () => [
+      withThermal(new THREE.MeshPhysicalMaterial({ color: POT_RED, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }), 'mix(waterF * 0.8, 98.0, smoothstep(1.12, 1.36, abs(tw.x)))'),
+      withThermal(new THREE.MeshPhysicalMaterial({ color: '#26262b', roughness: 0.38, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 'waterF * 0.87'),
+    ],
+    []
+  );
+  const red = <primitive object={redMat} attach="material" />;
   // enamel pots have a dark rim edge; it frames the water and breaks up the red
-  const rim = <meshPhysicalMaterial color="#26262b" roughness={0.38} metalness={0.2} clearcoat={0.6} clearcoatRoughness={0.25} />;
+  const rim = <primitive object={rimMat} attach="material" />;
   return (
     <group>
       <mesh geometry={shell} castShadow receiveShadow>
@@ -626,7 +818,7 @@ function PotMaterial() {
            #include <opaque_fragment>`
         );
     };
-    return m;
+    return withThermal(m, 'mix(waterF * 0.93, 340.0, smoothstep(0.42, 0.0, tp.y) * burnerHeat)');
   }, []);
   return <primitive object={material} attach="material" />;
 }
@@ -677,11 +869,20 @@ function Boil({ heatRef, game }) {
     sim.drop(u, v, 0.03, -0.025);
   };
 
+  const [bloopMat, dropletMat, foamMat] = useMemo(
+    () => [
+      withThermal(new THREE.MeshPhysicalMaterial({ color: '#e9fbf8', roughness: 0.08, clearcoat: 0.6, transparent: true, opacity: 0.32, depthWrite: false }), 'waterF'),
+      withThermal(new THREE.MeshPhysicalMaterial({ color: '#e2fbff', roughness: 0.02, clearcoat: 1, envMapIntensity: 2 }), 'waterF * 0.95'),
+      withThermal(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 }), 'waterF * 0.97'),
+    ],
+    []
+  );
   const take = (list) => list.find((o) => !o.alive);
 
   game.sim = sim;
   // An egg going in or coming out: a crown of droplets on top of the waves.
   game.splash = (x, z, strength) => {
+    game.audio?.splash(strength);
     const n = Math.round(6 + 26 * strength);
     for (let i = 0; i < n; i++) {
       const p = take(state.droplets);
@@ -849,17 +1050,17 @@ function Boil({ heatRef, game }) {
 
       <instancedMesh ref={bloops} args={[null, null, MAX_BLOOPS]} frustumCulled={false}>
         <sphereGeometry args={[1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshPhysicalMaterial color="#e9fbf8" roughness={0.08} clearcoat={0.6} transparent opacity={0.32} depthWrite={false} />
+        <primitive object={bloopMat} attach="material" />
       </instancedMesh>
 
       <instancedMesh ref={droplets} args={[null, null, MAX_DROPLETS]} frustumCulled={false} castShadow>
         <sphereGeometry args={[1, 14, 10]} />
-        <meshPhysicalMaterial color="#e2fbff" roughness={0.02} clearcoat={1} envMapIntensity={2} />
+        <primitive object={dropletMat} attach="material" />
       </instancedMesh>
 
       <instancedMesh ref={foam} args={[null, null, FOAM]} frustumCulled={false}>
         <sphereGeometry args={[1, 12, 8]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.35} />
+        <primitive object={foamMat} attach="material" />
       </instancedMesh>
     </group>
   );
@@ -870,6 +1071,7 @@ function BubbleMaterial() {
   const m = useMemo(
     () =>
       new THREE.ShaderMaterial({
+        uniforms: thermalUniforms(),
         transparent: true,
         depthWrite: false,
         vertexShader: /* glsl */ `
@@ -883,6 +1085,7 @@ function BubbleMaterial() {
           }
         `,
         fragmentShader: /* glsl */ `
+          ${THERMAL_GLSL}
           varying vec3 vN;
           varying vec3 vV;
           void main() {
@@ -891,6 +1094,7 @@ function BubbleMaterial() {
             float f = pow(clamp(1.0 - abs(dot(n, v)), 0.0, 1.0), 1.6); // clamp: rounding can make this negative, which pow can't take
             float spec = pow(max(dot(reflect(-v, n), normalize(vec3(-0.4, 0.9, 0.3))), 0.0), 40.0);
             vec3 c = mix(vec3(0.88, 0.95, 0.98), vec3(0.98), f) + spec * 0.9;
+            c = mix(c, heatColor(waterF + 40.0), thermal);
             gl_FragColor = vec4(c, clamp(0.06 + f * 0.6 + spec * 0.6, 0.0, 0.85));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -982,7 +1186,7 @@ function SteamPuffs({ heatRef, game }) {
 
 function makePuffMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, ...thermalUniforms() },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
@@ -1005,6 +1209,7 @@ function makePuffMaterial() {
       }
     `,
     fragmentShader: /* glsl */ `
+      ${THERMAL_GLSL}
       uniform float time;
       varying vec2 vUv;
       varying float vAlpha;
@@ -1032,7 +1237,8 @@ function makePuffMaterial() {
         q += (vec2(fbm(q * 0.9 + 4.0), fbm(q * 0.9 + 11.0 - time * 0.15)) - 0.5) * 1.5;
         float cloud = smoothstep(0.36, 0.72, fbm(q));
         float a = vAlpha * exp(-r2 * 3.2) * (1.0 - smoothstep(0.7, 1.0, r2)) * cloud;
-        gl_FragColor = vec4(col, a);
+        col = mix(col, heatColor(205.0 - 62.0 * max(0.0, vWorld.y - 1.2)), thermal); // steam cools as it climbs
+        gl_FragColor = vec4(col, a * (1.0 - 0.35 * thermal));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

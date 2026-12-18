@@ -113,6 +113,11 @@ Every science claim on the site, with how sure we are. Every item that was marke
 | Water never gets hotter than 212°F, however high the burner is. | OK | At sea level. The readout stops there. |
 | Lower heat holds the water below boiling (about 155 to 210°F). | Illustrative | Real simmering water is about 185 to 205°F. The exact link between the slider and the temperature is made up, and it warms and cools faster than real life. |
 | Time in the water runs 40 times faster than real life. | Illustrative | Shown as egg time (6:40 is about 10 real seconds). |
+| Thermal view: water, steam and everything inside the egg show modeled temperatures. | OK | Egg layers come from the conduction model; water from the burner model above. |
+| Thermal view: the pot's rim, handles, base and the burner. | Illustrative | Believable values (handles about 100°F, burner up to about 430°F), not calculated. |
+| The probe says the gas flame is "Over 2,000°F." | OK | Natural gas burns in air at up to about 3,500°F; the parts of a stove flame you see are well above 2,000°F. |
+| The white and the yolk both turn firm near the same line on the graph (159°F). | OK, simplified | Uses the Egg Heat Lab's cutoffs: 160°F for the white next to the yolk, 158°F for a firm yolk. Real proteins set over a range. |
+| Bubble sounds: smaller bubbles ring higher, and pitch rises near the surface. | OK | Minnaert resonance, about 3 m/s divided by the bubble's radius. Not explained on the page yet. |
 | A lifted egg is cooled as if in ice water before it opens. | OK, simplified | Same 90-second ice bath as the Egg Heat Lab, so a little carryover cooking happens. The animation only says "Cooling." |
 
 ## Sources

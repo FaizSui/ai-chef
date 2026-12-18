@@ -3,13 +3,15 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { FLOOR_Y, POT_H, POT_Y, SURFACE_Y } from './dims.js';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
+import { HEAT_STOPS, THERMAL, withThermal } from './thermal.js';
 import { createEgg, heat, judge, ringCount, formatClock, YOLK_FRACTION, ICE_F, ICE_SECONDS, LAB_SPEED } from '../data/eggheat.js';
 
 // Eggs you can pick up, drop in the water, cook and lift out again. Each one
 // carries the real heat-conduction model from the Egg Heat Lab (data/eggheat.js),
 // so what you see when it's cut open is what the math says.
 
-const SCALE = 0.32; // half the egg's length
+const YOLK_EDGE = Math.round(YOLK_FRACTION * ringCount);
+export const SCALE = 0.32; // half the egg's length
 const LIE = 0.76 * SCALE; // center height when lying on its side
 const WATER_TOP = POT_Y + SURFACE_Y;
 const WATER_BED = POT_Y + FLOOR_Y + LIE - 0.008;
@@ -20,11 +22,10 @@ export const EGG_COUNT = 3;
 const homes = (aspect) =>
   aspect >= 1.1
     ? [[-2.6, -0.65], [-1.88, 0.12], [-2.15, 1.15]]
-    : [[-0.82, 2.0], [0, 2.22], [0.82, 2.0]];
+    : [[-0.82, 1.84], [0, 2.02], [0.82, 1.84]];
 const SPOTS = [[-0.42, 0.22], [0.42, 0.08], [0.02, -0.46]]; // where eggs settle in the pot
 
 // --- the cut face: colored by how hot or how cooked each ring of the egg is ---
-export const HEAT_STOPS = ['#2a62dc', '#8a4bd1', '#e04f78', '#ff9431', '#ffe76a']; // 40°F to 212°F
 function makeSectionMaterial() {
   const uniforms = {
     ringT: { value: new Float32Array(ringCount + 1).fill(40) },
@@ -92,7 +93,7 @@ function makeSectionMaterial() {
         `float yolkLine = 1.0 - smoothstep(0.004, 0.014, abs(f - ${YOLK_FRACTION.toFixed(2)}));
          vec3 thermal = mix(heatColor(tempF), vec3(1.0), yolkLine * 0.55);
          thermal = mix(thermal, vec3(1.0, 0.95, 0.88), shell);
-         outgoingLight = mix(outgoingLight, thermal * 0.8, heatView);
+         outgoingLight = mix(outgoingLight, thermal, heatView);
          #include <opaque_fragment>`
       );
   };
@@ -117,11 +118,17 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
   const cuts = useRef([]);
   const others = useRef([]);
   const geo = useMemo(() => ({ whole: makeEggGeometry(SCALE), half: makeEggGeometry(SCALE, Math.PI / 2, Math.PI), face: makeSectionGeometry() }), []);
-  const shell = useMemo(() => {
-    const m = makeEggMaterial();
-    m.side = THREE.DoubleSide;
-    return m;
-  }, []);
+  // one shell material each, because each shell has its own temperature
+  const shells = useMemo(
+    () =>
+      Array.from({ length: EGG_COUNT }, () => {
+        const m = makeEggMaterial();
+        m.side = THREE.DoubleSide;
+        m.userData.shellF = { value: 40 };
+        return withThermal(m, 'shellF', { uniforms: { shellF: m.userData.shellF } });
+      }),
+    []
+  );
   const faces = useMemo(() => Array.from({ length: EGG_COUNT }, makeSectionMaterial), []);
   const v = useMemo(() => ({ ray: new THREE.Raycaster(), p: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), e: new THREE.Euler() }), []);
   const callback = useRef(onEgg);
@@ -143,6 +150,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         time: inPot ? start.cook || 0 : 0,
         result: null,
         path: null,
+        log: [], // [seconds, white next to the yolk, middle of the yolk], for the monitor
         u: 0,
         pop: 1,
         turn: 0.5 - i * 0.6,
@@ -154,7 +162,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const [x, z] = homes(size.width / size.height)[e.i];
     return [x, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), time: 0, result: null, pop: 1 });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), time: 0, result: null, pop: 1, log: [] });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -210,6 +218,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     gl.domElement.style.cursor = 'grabbing';
     if (e.state === 'open') fresh(e);
     if (e.state === 'water') game.splash(e.pos.x, e.pos.z, 0.35);
+    game.audio?.press();
     e.state = 'held';
     e.vel.set(0, 0, 0);
   };
@@ -262,6 +271,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (pos.y < WATER_TOP + LIE * 0.5) {
           e.state = 'water';
           game.splash(pos.x, pos.z, Math.min(1, Math.abs(vel.y) / 4.5));
+          game.focus = e.i;
           callback.current({ kind: 'in' });
         }
       } else if (e.state === 'water') {
@@ -272,11 +282,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         pos.addScaledVector(vel, dt);
         const bed = WATER_BED + Math.abs(Math.sin(t * 6.3 + e.i * 1.7)) * 0.035 * boil * boil;
         if (pos.y < bed) {
+          if (vel.y < -0.5) game.audio?.clink();
           pos.y = bed;
           vel.y = 0;
         }
         heat(e.egg, dt * LAB_SPEED, game.waterF);
         e.time += dt * LAB_SPEED;
+        if (!e.log.length || e.time - e.log[e.log.length - 1][0] > 6) e.log.push([e.time, e.egg.T[YOLK_EDGE + 1], e.egg.T[0]]);
       } else if (e.path) {
         e.u = Math.min(1, e.u + dt / (e.state === 'tossed' ? 0.75 : 0.95));
         const k = e.u * e.u * (3 - 2 * e.u);
@@ -298,7 +310,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           e.result = judge(e.egg);
           e.state = 'open';
           e.pop = 0;
-          callback.current({ kind: 'result', result: e.result, time: e.time });
+          game.focus = e.i;
+          callback.current({ kind: 'result', result: e.result, time: e.time, pos: e.pos.clone() });
         }
       } else {
         const [x, z] = home(e); // also follows a window resize
@@ -348,7 +361,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       u.ringT.value.set(e.egg.T);
       u.ringMax.value.set(e.egg.max);
       u.hot.value = e.egg.hot;
-      u.heatView.value = open ? 0 : 1;
+      u.heatView.value = open ? THERMAL.value : 1;
+      shells[e.i].userData.shellF.value = e.egg.T[ringCount];
 
       // --- the label that follows it ---
       const tag = tags.current[e.i];
@@ -368,14 +382,14 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
   });
 
   return Array.from({ length: EGG_COUNT }, (_, i) => (
-    <group key={i} ref={(o) => (groups.current[i] = o)}>
-      <mesh ref={(o) => (wholes.current[i] = o)} geometry={geo.whole} material={shell} castShadow receiveShadow />
+    <group key={i} ref={(o) => ((groups.current[i] = o), game.eggs[i] && (game.eggs[i].group = o))}>
+      <mesh ref={(o) => (wholes.current[i] = o)} geometry={geo.whole} material={shells[i]} castShadow receiveShadow />
       <group ref={(o) => (cuts.current[i] = o)} visible={false}>
-        <mesh geometry={geo.half} material={shell} castShadow />
+        <mesh geometry={geo.half} material={shells[i]} castShadow />
         <mesh geometry={geo.face} material={faces[i]} renderOrder={5.5} />
       </group>
       <group ref={(o) => (others.current[i] = o)} visible={false}>
-        <mesh geometry={geo.half} material={shell} castShadow />
+        <mesh geometry={geo.half} material={shells[i]} castShadow />
         <mesh geometry={geo.face} material={faces[i]} />
       </group>
       {/* a bigger invisible target, so small fingers can grab it */}

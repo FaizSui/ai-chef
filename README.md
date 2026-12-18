@@ -48,7 +48,14 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `&above=1` starts looking down into the pot.
 - `&look=1&eggs=2&cook=240` starts inside the glass pot with 2 eggs that have already cooked 240 seconds.
 
-**How it plays:** drag an egg into the water (or use the button), press "Look inside" to see heat move through it, and lift it out to see how it cooked. `Eggs.jsx` is the gameplay, `GlassPot.jsx` the glass view, `water.js` the water. The way objects push water aside is adapted from [threejs-water](https://github.com/jeantimex/threejs-water) (MIT, © 2011 Evan Wallace, © 2026 Yong Su).
+**How it plays:** a ticket asks for a soft, medium or hard egg. Drag an egg into the water (or use the buttons), turn the knob, and take it out at the right moment. Matching the order scores points, and a streak multiplies them. The thermal camera shows heat moving through everything, and pointing reads a temperature.
+
+- `PotSpike.jsx`: the page, score and 3D pot. `orders.js`: the orders and result text. `Knob.jsx`, `Monitor.jsx`: the stove knob and the live graph.
+- `Eggs.jsx`: picking up, cooking and opening eggs. `water.js`: the water. `GlassPot.jsx`: the see-through pot.
+- `thermal.js`: gives every material a temperature and its thermal color. `Probe.jsx`: the crosshair that reads temperatures.
+- `audio.js`: all sound, made from noise and sine waves. No audio files.
+
+The way objects push water aside is adapted from [threejs-water](https://github.com/jeantimex/threejs-water) (MIT, © 2011 Evan Wallace, © 2026 Yong Su).
 
 The pot sits directly on the web page: the 3D canvas is see-through and the headline is ordinary text behind it. `src/spikes/pageStage.jsx` has the shared parts (lights, page shadow, transparency) for the other recipes to reuse. Everything is drawn in code, with no models, photos or textures to download. An earlier version set in a full kitchen is in git history at commit 28469c5.
 

@@ -16,8 +16,12 @@ export function createGame() {
     waterF: 212,
     boil: { current: 0 }, // how hard the water is boiling, 0 to 1
     eggs: [],
+    focus: -1, // which egg the clock and the monitor follow
+    pointer: { x: 0, y: 0, over: false }, // in page pixels, for the thermal probe
+    audio: null,
     sim: null, // water surface, set by Boil
     splash: () => {}, // set by Boil: (x, z, strength)
+    celebrate: () => {}, // set by Sparks: (position)
     toss: () => {}, // set by Eggs: put the next egg in
     lift: () => {}, // set by Eggs: take out the egg that has cooked longest
   };
