@@ -1345,8 +1345,7 @@ button.button:disabled {
   cursor: pointer;
 }
 
-.sim-page button:focus-visible,
-.sim-knob:has(input:focus-visible) {
+.sim-page button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
@@ -1496,7 +1495,8 @@ button.button:disabled {
 
 .is-moving .sim-card,
 .is-moving .sim-side,
-.is-moving .sim-console {
+.is-moving .sim-views,
+.is-moving .sim-say {
   opacity: 0;
   pointer-events: none;
 }
@@ -1871,20 +1871,44 @@ button.button:disabled {
 }
 
 /* stove console */
-.sim-console {
+/* the one thing to do now, as a caption under the action */
+.sim-say {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
+  bottom: max(4svh, 24px);
   left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding: 12px 18px;
-  border-radius: 28px;
-  background: linear-gradient(#2b3539, var(--panel));
-  box-shadow: 0 7px 0 #0c1214, inset 0 2px 0 rgba(255, 255, 255, 0.12);
+  gap: 24px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(46rem, 92vw);
+  padding: 16px 20px 18px 24px;
+  border-radius: 22px;
+  background: #182125;
+  box-shadow: 0 6px 0 #0c1214;
   transform: translateX(-50%);
+  animation: sim-fade-in 0.5s ease;
   transition: opacity 0.3s ease;
+}
+
+.sim-say h2 {
+  margin: 0;
+  font-family: var(--loud);
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.sim-say.is-done h2 {
+  color: var(--yolk);
+}
+
+.sim-say p {
+  margin: 6px 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.35;
 }
 
 .sim-page .sim-views button:disabled {
@@ -1923,91 +1947,14 @@ button.button:disabled {
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 }
 
-.sim-burner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.sim-knob {
-  position: relative;
-  width: 92px;
-  height: 92px;
-  border-radius: 50%;
-  cursor: grab;
-  touch-action: none;
-}
-
-.sim-knob:active {
-  cursor: grabbing;
-}
-
-.sim-knob input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* the lit arc around the knob, like a ring of flame */
-.sim-knob-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from -135deg, #58a6ff 0, #7cc4ff var(--fill), #0d1417 var(--fill) 270deg, transparent 270deg);
-  mask: radial-gradient(closest-side, transparent 84%, #000 86%);
-}
-
-.sim-knob-cap {
-  position: absolute;
-  inset: 13px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 30%, #fffaf0, #e9dcc2 62%, #cdbc99);
-  box-shadow: 0 5px 0 #8c7d5f, 0 9px 12px rgba(0, 0, 0, 0.45);
-  transform: rotate(var(--turn));
-}
-
-.sim-knob-cap::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 7px;
-  height: 22px;
-  border-radius: 4px;
-  background: #b3261c;
-  transform: translateX(-50%);
-}
-
-.sim-led {
-  display: grid;
-  min-width: 6.6rem;
-  padding: 7px 12px 8px;
-  border-radius: 12px;
-  background: #0b1113;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
-  color: #ffb84d;
-}
-
-.sim-led output {
-  font-size: 1.75rem;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  font-family: var(--loud);
-  font-weight: 400;
-}
-
-.sim-led span {
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-
 .sim-views {
+  position: absolute;
+  z-index: 3;
+  top: 76px;
+  right: max(24px, 3vw);
   display: flex;
-  gap: 8px;
+  gap: 10px;
+  transition: opacity 0.3s ease;
 }
 
 .sim-page .sim-views button {
@@ -2170,7 +2117,7 @@ button.button:disabled {
   }
 
   .sim-big {
-    top: 31svh;
+    top: 84px;
     font-size: min(24vw, 13svh);
     white-space: nowrap;
   }
@@ -2178,7 +2125,7 @@ button.button:disabled {
   .at-watch .sim-big,
   .at-lift .sim-big {
     z-index: 2;
-    top: 30.5svh;
+    top: 134px;
     font-size: min(15vw, 9svh);
     pointer-events: none;
   }
@@ -2247,14 +2194,14 @@ button.button:disabled {
   .sim-side {
     top: auto;
     right: 12px;
-    bottom: 208px;
+    bottom: 222px;
     left: 12px;
     width: auto;
     gap: 8px;
   }
 
   .at-watch .sim-side {
-    bottom: 136px;
+    bottom: 160px;
   }
 
   .sim-scale {
@@ -2306,44 +2253,34 @@ button.button:disabled {
     height: 92px;
   }
 
-  .sim-console {
-    right: 12px;
-    bottom: max(14px, env(safe-area-inset-bottom));
-    left: 12px;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 14px;
-    border-radius: 24px;
-    transform: none;
+  .sim-say {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: calc(100% - 24px);
+    max-width: none;
+    padding: 14px 16px 18px;
   }
 
-  .sim-burner {
-    gap: 10px;
+  .sim-say h2 {
+    font-size: 1.5rem;
   }
 
-  .sim-knob {
-    width: 82px;
-    height: 82px;
-  }
-
-  .sim-led {
-    min-width: 5.9rem;
-    padding: 6px 10px;
-  }
-
-  .sim-led output {
-    font-size: 1.375rem;
+  .sim-say p {
+    margin-top: 4px;
+    font-size: 1rem;
+    line-height: 1.3;
   }
 
   .sim-views {
-    flex: 1;
-    flex-direction: column;
-    gap: 11px;
+    top: 80px;
+    right: 12px;
   }
 
   .sim-page .sim-views button {
-    min-height: 40px;
-    padding: 0 6px 2px;
+    min-height: 44px;
+    padding: 0 14px 2px;
     font-size: 1rem;
   }
 
@@ -2355,6 +2292,7 @@ button.button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .sim-card,
+  .sim-say,
   .sim-start,
   .sim-arrow *,
   .is-spotlit::after,

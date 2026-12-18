@@ -48,11 +48,12 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `&above=1` starts looking down into the pot.
 - `&step=watch&cook=240` starts at any step (ids are in `guide.js`), with an egg that has already cooked 240 seconds.
 
-**How it plays:** eight guided steps, from lighting the burner to opening the egg. Each step shows one exact instruction, highlights the thing to use, and moves on when you have done it, with the camera flying to the next shot. At the end you can cook another egg soft, medium or hard.
+**How it plays:** nine guided steps, from filling the pot to opening the egg. You pour from a jug, turn the knob on the stove itself and drag the eggs. Each step shows one exact instruction, highlights the thing to use, and moves on when you have done it, with the camera flying to the next shot. At the end you can cook another egg soft, medium or hard.
 
 - `guide.js`: the script. Every step's words, what finishes it, its camera shot and how fast egg time runs. Edit this to change the lesson.
 - `Director.jsx`: the camera moves and the drag arrow. `Table.jsx`: the ice bath and plate.
-- `PotSpike.jsx`: the page and 3D pot. `Knob.jsx`, `Monitor.jsx`: the stove knob and the live graph.
+- `PotSpike.jsx`: the page and 3D pot. `Monitor.jsx`: the live graph.
+- `Jug.jsx`: the jug, the water that stays level inside it, and the stream. `Stove.jsx`: the stove, its knob and the thermometer.
 - `Eggs.jsx`: picking up, cooking and opening eggs. `water.js`: the water. `GlassPot.jsx`: the see-through pot.
 - `thermal.js`: gives every material a temperature and its thermal color. `Probe.jsx`: the crosshair that reads temperatures.
 - Type: Lilita One for anything loud, Gabarito for small text (both open source, SIL Open Font License).

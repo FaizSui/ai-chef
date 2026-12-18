@@ -246,14 +246,14 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
         speckleGlsl
           ? `#include <color_fragment>
              // enamel speckles (enamelColor comes from the speckle GLSL passed in), plus a faint tint from the water
-             diffuseColor.rgb = enamelColor(${enamel}, vWorld.xz * ${speckleScale.toFixed(1)}) * vec3(0.3, 0.66, 0.7); // deep enough to read as water; the eggs stay white`
+             diffuseColor.rgb = enamelColor(${enamel}, vWorld.xz * ${speckleScale.toFixed(1)}) * mix(vec3(1.0), vec3(0.3, 0.66, 0.7), causticStrength); // deep enough to read as water; the eggs stay white`
           : '#include <color_fragment>'
       )
       .replace(
         '#include <dithering_fragment>',
         `vec2 cuv = vec2(vWorld.x / ${bounds.toFixed(3)} + 0.5, -vWorld.z / ${bounds.toFixed(3)} + 0.5);
          float c = texture2D(caustics, cuv).r;
-         gl_FragColor.rgb += diffuseColor.rgb * vec3(0.02, 0.13, 0.16); // bounced light, tinted by the water above
+         gl_FragColor.rgb += diffuseColor.rgb * mix(vec3(0.16, 0.14, 0.11), vec3(0.02, 0.13, 0.16), causticStrength); // bounced light, tinted by the water above
          gl_FragColor.rgb += vec3(1.0, 0.95, 0.82) * max(c - 0.2, 0.0) * causticStrength * 1.4;
          gl_FragColor.rgb = mix(gl_FragColor.rgb, heatColor(waterF + 60.0 * burnerHeat) * (0.75 + 0.25 * clamp(c, 0.0, 1.0)), thermal);
          #include <dithering_fragment>`

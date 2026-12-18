@@ -10,9 +10,15 @@ export function Table({ game }) {
   // The plate slides in once there is an egg to put on it.
   const dish = useRef();
   const slide = useRef(1);
+  const early = () => ['start', 'pour', 'light', 'boil'].includes(game.step);
+  const bowlRef = useRef();
+  const bowlSlide = useRef(early() ? 1 : 0);
   useFrame((_, dt) => {
     const wanted = ['ice', 'open', 'result'].includes(game.step);
     slide.current += ((wanted ? 0 : 1) - slide.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3));
+    bowlSlide.current += ((early() ? 1 : 0) - bowlSlide.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3));
+    bowlRef.current.position.x = BOWL[0] + bowlSlide.current * 6;
+    bowlRef.current.visible = bowlSlide.current < 0.97;
     dish.current.position.x = PLATE[0] + slide.current * 6;
     dish.current.visible = slide.current < 0.97;
   });
@@ -47,7 +53,7 @@ export function Table({ game }) {
   const cubes = [[-0.5, 0.1, 0.4], [-0.1, 0.5, 1.1], [0.5, 0.2, 0.2], [0.42, -0.32, 0.8], [-0.36, -0.4, 1.4], [0.06, -0.54, 0.5], [0.3, 0.52, 0.9]];
   return (
     <>
-      <group position={BOWL}>
+      <group ref={bowlRef} position={BOWL}>
         <mesh geometry={bowl} material={glaze} castShadow receiveShadow />
         <mesh position={[0, 0.48, 0]} rotation-x={-Math.PI / 2} material={water} receiveShadow>
           <circleGeometry args={[0.79, 56]} />

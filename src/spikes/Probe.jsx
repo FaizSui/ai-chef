@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { POT_H, POT_Y, R_IN, SURFACE_Y } from './dims.js';
+import { POT_H, POT_Y, R_IN, STOVE_H, SURFACE_Y } from './dims.js';
 import { SCALE } from './Eggs.jsx';
 import { FLAME, ROOM_F, WATER_F } from './thermal.js';
 import { ringCount, YOLK_FRACTION } from '../data/eggheat.js';
@@ -64,9 +64,10 @@ export function Probe({ game, label }) {
     if (wall(R_IN + 0.14, rim - 0.13, rim + 0.05)) return ['Pot rim', WATER_F.value * 0.87];
     if (wall(R_IN + 0.14, POT_Y + 0.14, rim)) return ['Water', WATER_F.value];
     if (wall(R_IN + 0.12, POT_Y, POT_Y + 0.14)) return ['Bottom of the pot', lit ? WATER_F.value + 118 * FLAME.heat.value : WATER_F.value];
-    if (lit && wall(0.92, 0.14, POT_Y)) return ['Gas flame', Infinity];
-    const r = disk(0.1, 1.06);
+    if (lit && wall(0.92, STOVE_H + 0.14, POT_Y)) return ['Gas flame', Infinity];
+    const r = disk(STOVE_H + 0.1, 1.06);
     if (r) return ['Burner', lit ? THREE.MathUtils.lerp(430, 105, THREE.MathUtils.smoothstep(r, 0.5, 1.2)) : 75];
+    if (wall(1.34, 0, STOVE_H)) return ['Stove', lit ? 85 : 74];
     return ['Room', ROOM_F];
   };
 

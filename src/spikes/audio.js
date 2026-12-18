@@ -10,6 +10,7 @@ export function createAudio() {
   let noise = null;
   let hiss = null;
   let rumble = null;
+  let stream = null;
   let muted = localStorage.getItem(KEY) === '1';
   let due = 0;
   let wasLit = true;
@@ -40,10 +41,12 @@ export function createAudio() {
       gain.gain.value = 0;
       src.connect(filter).connect(gain).connect(out);
       src.start();
+      gain.filter = filter;
       return gain;
     };
     hiss = loop('bandpass', 2600, 0.5); // gas
     rumble = loop('lowpass', 170, 0.8); // a rolling boil
+    stream = loop('bandpass', 700, 0.9); // water pouring in
   };
 
   const tone = (at, from, to, length, level, type = 'sine') => {
@@ -96,7 +99,7 @@ export function createAudio() {
       return muted;
     },
     /** Call every frame: keeps the gas and the boil sounding like what's on screen. */
-    update(dt, flame, boil) {
+    update(dt, flame, boil, pouring = 0, fill = 1) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const lit = flame > 0.05;
@@ -104,7 +107,11 @@ export function createAudio() {
       wasLit = lit;
       hiss.gain.setTargetAtTime(lit ? 0.02 + flame * 0.06 : 0, now, 0.08);
       rumble.gain.setTargetAtTime(boil * boil * 1.5, now, 0.2);
+      // a filling pot rings higher as the space above the water shrinks
+      stream.gain.setTargetAtTime(pouring * 0.5, now, 0.06);
+      stream.filter.frequency.setTargetAtTime(420 + fill * fill * 900, now, 0.1);
       if (muted) return;
+      if (Math.random() < pouring * dt * 26) bubble(now + Math.random() * 0.03, 5.5 - fill * 2 + Math.random() * 4, 0.1 + Math.random() * 0.14);
       due += Math.min(dt, 0.1) * boil * (4 + boil * 24);
       while (due > 1) {
         due -= 1;

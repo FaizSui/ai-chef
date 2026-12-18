@@ -5,14 +5,15 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
-import { BOUNDS, FLOOR_Y, POT_H, POT_Y, R_IN, SURFACE_Y, createGame } from './dims.js';
+import { BOUNDS, FLOOR_Y, POT_H, POT_Y, R_IN, STOVE_H, SURFACE_Y, WATER_Y, createGame } from './dims.js';
 import { Eggs, EGG_COUNT } from './Eggs.jsx';
 import { Probe } from './Probe.jsx';
 import { Monitor } from './Monitor.jsx';
-import { Knob } from './Knob.jsx';
 import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
 import { Director, Pointers } from './Director.jsx';
 import { Table } from './Table.jsx';
+import { Jug } from './Jug.jsx';
+import { Stove, Thermometer } from './Stove.jsx';
 import { createAudio } from './audio.js';
 import { CUT, GlassPot, useViews } from './GlassPot.jsx';
 import { FLAME, HEAT_STOPS, THERMAL_GLSL, WATER_F, thermalUniforms, withThermal } from './thermal.js';
@@ -101,7 +102,6 @@ export default function PotSpike() {
   const fpsRef = useRef(null);
   const tags = useRef([]);
   const probe = useRef(null);
-  const waterRef = useRef(null);
   const bigRef = useRef(null);
   const arrow = useRef(null);
 
@@ -119,6 +119,9 @@ export default function PotSpike() {
     if (above) g.above = g.aboveTarget = 1;
     if (LATE) g.focus = 0;
     if (FIRST > at('boil')) g.waterF = 212;
+    g.step = STEPS[FIRST].id;
+    g.fill = FIRST > at('pour') ? 1 : 0;
+    WATER_Y.value = g.fill ? SURFACE_Y : FLOOR_Y + 0.006;
     g.audio = createAudio();
     return g;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -163,7 +166,7 @@ export default function PotSpike() {
         if (next.id === 'thermal' && result) next = STEPS[index + 2]; // already learned it last time
         goTo(next.id);
       },
-      { lift: 350, open: 250, egg: 1500, thermal: 1300 }[step.id] ?? 1000
+      { pour: 1300, light: 1500, lift: 350, open: 250, egg: 1500, thermal: 1300 }[step.id] ?? 1000
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -246,7 +249,7 @@ export default function PotSpike() {
         >
           {!FORCED_QUALITY && !CAPTURE && <QualityGovernor quality={quality} setQuality={setQuality} />}
           <Suspense fallback={null}>
-            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} waterRef={waterRef} tick={tick} />
+            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} onHeat={setHeat} tick={tick} />
             <Probe game={game} label={probe} />
             <Director
               game={game}
@@ -307,25 +310,23 @@ export default function PotSpike() {
       {step.id === 'start' && (
         <div className="sim-start">
           <p>Cook an egg with a firm white and a runny yolk, and see the heat move through it.</p>
-          <button type="button" className="sim-action" onClick={() => (game.audio.press(), goTo('light'))}>
+          <button type="button" className="sim-action" onClick={() => (game.audio.press(), goTo('pour'))}>
             Start cooking
           </button>
         </div>
       )}
 
       {playing && (
-        <section className={`sim-card ${done ? 'is-done' : ''}`} key={step.id} aria-live="polite">
-          <p className="sim-card-count">
-            Step {index} of {COUNT}
-          </p>
-          <h2>{step.title}</h2>
-          <p className="sim-card-say">{done ? 'Done!' : say}</p>
-          {step.button && !done && (
-            <button type="button" className="sim-action" disabled={moving} onClick={() => (game.audio.press(), step.press(game))}>
+        <section className={`sim-say ${done ? 'is-done' : ''}`} key={step.id} aria-live="polite">
+          <div>
+            <h2>{done ? (step.cheer ?? 'Done!') : say}</h2>
+            <p>{step.why}</p>
+          </div>
+          {step.button && (
+            <button type="button" className="sim-action" disabled={moving || done} onClick={() => (game.audio.press(), step.press(game))}>
               {step.button}
             </button>
           )}
-          <p className="sim-card-why">{step.why}</p>
         </section>
       )}
 
@@ -360,40 +361,36 @@ export default function PotSpike() {
         </p>
       </aside>
 
-      {playing && (
-        <div className="sim-console">
-          <div className={`sim-burner ${step.spotlight === 'knob' && !done ? 'is-spotlit' : ''}`}>
-            <Knob value={heat} onChange={setHeat} onTick={() => game.audio.tick()} label={level} />
-            <p className="sim-led">
-              <output ref={waterRef}>70°F</output>
-              <span>{level}</span>
-            </p>
-          </div>
-          <div className="sim-views">
-            <button
-              type="button"
-              aria-pressed={above}
-              onClick={() => {
-                game.audio.press();
-                game.aboveTarget = above ? 0 : 1;
-                setAbove(!above);
-              }}
-            >
-              From above
-            </button>
-            <button
-              type="button"
-              className={`sim-thermal ${step.spotlight === 'thermal' && !done ? 'is-spotlit' : ''}`}
-              aria-pressed={thermal}
-              disabled={index < at('thermal') && !result}
-              onClick={() => {
-                game.audio.camera();
-                showHeat(!thermal);
-              }}
-            >
-              Thermal
-            </button>
-          </div>
+      {playing && index >= at('light') && (
+        <label className="visually-hidden">
+          Burner heat
+          <input type="range" min="0" max="1" step="0.05" value={heat} aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />
+        </label>
+      )}
+      {playing && index >= at('thermal') && (
+        <div className="sim-views">
+          <button
+            type="button"
+            className={`sim-thermal ${step.spotlight === 'thermal' && !done ? 'is-spotlit' : ''}`}
+            aria-pressed={thermal}
+            onClick={() => {
+              game.audio.camera();
+              showHeat(!thermal);
+            }}
+          >
+            Thermal
+          </button>
+          <button
+            type="button"
+            aria-pressed={above}
+            onClick={() => {
+              game.audio.press();
+              game.aboveTarget = above ? 0 : 1;
+              setAbove(!above);
+            }}
+          >
+            From above
+          </button>
         </div>
       )}
 
@@ -611,7 +608,7 @@ function CaptureDirector({ heatRef, onDone }) {
   return null;
 }
 
-function Scene({ heatRef, game, tags, onEgg, waterRef, tick }) {
+function Scene({ heatRef, game, tags, onEgg, onHeat, tick }) {
   useViews(game);
   // The water warms and cools toward what the burner can hold, and never goes
   // past 212°F, where it boils. How hard it bubbles follows from both.
@@ -622,19 +619,20 @@ function Scene({ heatRef, game, tags, onEgg, waterRef, tick }) {
     game.waterF += THREE.MathUtils.clamp(holds - game.waterF, -13 * most, (8 + heat * 26) * most);
     WATER_F.value = game.waterF;
     game.boil.current = heat * THREE.MathUtils.smoothstep(game.waterF, 160, 210);
-    if (waterRef.current) {
-      const text = `${Math.round(game.waterF)}°F`;
-      if (waterRef.current.textContent !== text) waterRef.current.textContent = text;
-    }
     tick();
-    game.audio?.update(dt, FLAME.heat.value, game.boil.current);
+    game.audio?.update(dt, FLAME.heat.value, game.boil.current, game.pouring, game.fill);
   });
   return (
     <>
       <StudioLights />
       <PageShadow />
       <Table game={game} />
-      <Burner heatRef={heatRef} />
+      <Stove game={game} heatRef={heatRef} onHeat={onHeat} />
+      <group position={[0, STOVE_H, 0]}>
+        <Burner heatRef={heatRef} />
+      </group>
+      <Thermometer game={game} />
+      <Jug game={game} />
       <Sparks game={game} />
       <Eggs game={game} tags={tags} onEgg={onEgg} start={START} />
       <group position={[0, POT_Y, 0]}>
@@ -652,9 +650,15 @@ function Burner({ heatRef }) {
   const flameMat = useMemo(() => makeFlameMaterial(), []);
   const glowMat = useMemo(() => makeGlowMaterial(flameMat), [flameMat]);
   const count = 26;
-  useFrame(({ clock }) => {
+  const flare = useRef({ lit: heatRef.current > 0.05, k: 0 });
+  useFrame(({ clock }, dt) => {
     flameMat.uniforms.time.value = clock.elapsedTime;
-    flameMat.uniforms.heat.value = THREE.MathUtils.lerp(flameMat.uniforms.heat.value, heatRef.current, 0.08);
+    // catching light: a quick flare that settles
+    const lit = heatRef.current > 0.05;
+    if (lit && !flare.current.lit) flare.current.k = 1;
+    flare.current = { lit, k: Math.max(0, flare.current.k - dt * 2.4) };
+    const want = (lit ? Math.max(0.16, heatRef.current) : 0) + flare.current.k * 0.75;
+    flameMat.uniforms.heat.value += (want - flameMat.uniforms.heat.value) * (1 - Math.exp(-dt * 11));
   });
   const ironMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: '#141517', roughness: 0.58, metalness: 0.45, envMapIntensity: 0.3 });
@@ -677,7 +681,7 @@ function Burner({ heatRef }) {
         {iron}
       </mesh>
       <mesh position={[0, 0.102, 0]} rotation-x={-Math.PI / 2} material={glowMat}>
-        <planeGeometry args={[3, 3]} />
+        <planeGeometry args={[2.5, 2.5]} />
       </mesh>
       {Array.from({ length: count }, (_, i) => {
         const a = (i / count) * Math.PI * 2;
@@ -811,11 +815,12 @@ function PotMaterial() {
       shader.uniforms.flameHeat = FLAME.heat;
       shader.uniforms.flameTime = FLAME.time;
       shader.uniforms.cut = CUT;
+      shader.uniforms.waterY = WATER_Y;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nuniform float flameHeat;\nuniform float flameTime;\nuniform float cut;\n' + ENAMEL_SPECK + NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nuniform float flameHeat;\nuniform float flameTime;\nuniform float cut;\nuniform float waterY;\n' + ENAMEL_SPECK + NOISE)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -825,7 +830,11 @@ function PotMaterial() {
            vec2 sp = vec2(atan(vLocal.z, vLocal.x) * 22.0, vLocal.y * 22.0);
            vec3 inner = enamelColor(${ENAMEL}, sp);
            // water takes out more red the deeper you look through it
-           inner *= mix(vec3(1.0), vec3(0.3, 0.66, 0.7), smoothstep(${(SURFACE_Y + 0.01).toFixed(3)}, 0.2, vLocal.y));
+           inner *= mix(vec3(1.0), vec3(0.3, 0.66, 0.7), smoothstep(waterY + 0.01, waterY - 0.64, vLocal.y));
+           // a dashed line to fill to
+           float dash = smoothstep(0.1, 0.16, abs(fract(atan(vLocal.z, vLocal.x) * 5.73) - 0.5));
+           float mark = (1.0 - smoothstep(0.007, 0.012, abs(vLocal.y - ${(SURFACE_Y + 0.022).toFixed(3)}))) * dash;
+           inner = mix(inner, vec3(0.03, 0.16, 0.42), mark * 0.85);
            // the flame has scorched the bottom of the pot a little
            vec3 red = vec3(${RED_LINEAR});
            float scorch = smoothstep(0.3, 0.0, vLocal.y) * (0.7 + 0.3 * vnoise3(vLocal * 7.0));
@@ -845,7 +854,7 @@ function PotMaterial() {
            if (outside) outgoingLight += vec3(0.06, 0.24, 1.0) * wash * flameHeat * 0.55;
            else {
              // light bouncing around inside the white enamel, turning aqua with depth under water
-             float depth = clamp((${SURFACE_Y.toFixed(3)} - vLocal.y) / 0.74, 0.0, 1.0);
+             float depth = clamp((waterY - vLocal.y) / 0.74, 0.0, 1.0);
              outgoingLight += diffuseColor.rgb * mix(vec3(0.16, 0.14, 0.11), vec3(0.02, 0.13, 0.16), depth);
            }
            #include <opaque_fragment>`
@@ -879,6 +888,7 @@ function Boil({ heatRef, game }) {
   );
   useEffect(() => () => (sim.dispose(), caustics.dispose()), [sim, caustics]);
 
+  const surface = useRef();
   const bubbles = useRef();
   const bloops = useRef();
   const droplets = useRef();
@@ -925,7 +935,7 @@ function Boil({ heatRef, game }) {
       Object.assign(p, {
         alive: true,
         x: x + Math.cos(a) * 0.2,
-        y: SURFACE_Y,
+        y: WATER_Y.value,
         z: z + Math.sin(a) * 0.2,
         vx: Math.cos(a) * out,
         vz: Math.sin(a) * out,
@@ -935,6 +945,18 @@ function Boil({ heatRef, game }) {
     }
     const [u, v] = toUv(x, z);
     sim.drop(u, v, 0.14, -0.05 * strength);
+  };
+
+  // The stream from the jug landing: a dent, ripples, and a few flecks thrown up.
+  game.spatter = (x, z) => {
+    const [u, v] = toUv(x, z);
+    sim.drop(u, v, 0.045, -0.011 - Math.random() * 0.012);
+    if (Math.random() > 0.55) return;
+    const p = take(state.droplets);
+    if (!p) return;
+    const a = Math.random() * Math.PI * 2;
+    const out = 0.25 + Math.random() * 0.6;
+    Object.assign(p, { alive: true, x, y: WATER_Y.value + 0.01, z, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: 0.7 + Math.random() * 1.3, size: 0.01 + Math.random() * 0.02 });
   };
 
   useFrame(({ clock }, dt) => {
@@ -965,7 +987,7 @@ function Boil({ heatRef, game }) {
         b.y += b.v * dt;
         b.x += Math.sin(t * 9 + b.seed) * 0.0018;
       }
-      if (b.y > SURFACE_Y - b.size * 0.4) {
+      if (b.y > WATER_Y.value - b.size * 0.4) {
         const [u, v] = toUv(b.x, b.z);
         sim.drop(u, v, 0.012 + b.size * 0.5, b.size * (0.22 - 0.1 * heat));
         // a little dome pops up where a big bubble breaks the surface
@@ -980,7 +1002,7 @@ function Boil({ heatRef, game }) {
             const p = take(state.droplets);
             if (!p) break;
             const a = Math.random() * Math.PI * 2;
-            Object.assign(p, { alive: true, x: b.x, y: SURFACE_Y, z: b.z, vx: Math.cos(a) * 0.35, vz: Math.sin(a) * 0.35, vy: 0.9 + Math.random() * 1.1 * heat, size: 0.012 + Math.random() * 0.018 });
+            Object.assign(p, { alive: true, x: b.x, y: WATER_Y.value, z: b.z, vx: Math.cos(a) * 0.35, vz: Math.sin(a) * 0.35, vy: 0.9 + Math.random() * 1.1 * heat, size: 0.012 + Math.random() * 0.018 });
           }
         }
         b.alive = false;
@@ -1004,7 +1026,7 @@ function Boil({ heatRef, game }) {
         d.alive = false;
         continue;
       }
-      tmp.position.set(d.x, SURFACE_Y, d.z);
+      tmp.position.set(d.x, WATER_Y.value, d.z);
       tmp.scale.set(d.size * k, d.size * Math.sin(k * Math.PI) * 0.8, d.size * k);
       tmp.updateMatrix();
       bloops.current.setMatrixAt(n++, tmp.matrix);
@@ -1026,7 +1048,7 @@ function Boil({ heatRef, game }) {
         p.vx *= -0.4;
         p.vz *= -0.4;
       }
-      if (p.y < SURFACE_Y && p.vy < 0) {
+      if (p.y < WATER_Y.value && p.vy < 0) {
         const [u, v] = toUv(p.x, p.z);
         sim.drop(u, v, 0.02, -p.size * 0.5);
         p.alive = false;
@@ -1047,7 +1069,7 @@ function Boil({ heatRef, game }) {
       const a = (i / FOAM) * Math.PI * 2 + Math.sin(i * 12.9) * 0.03;
       const r = 0.94 - (Math.sin(i * 7.7) * 0.5 + 0.5) * 0.06;
       const s = foamAmount * (0.025 + 0.03 * (Math.sin(i * 3.3 + t * 3) * 0.5 + 0.5));
-      tmp.position.set(Math.cos(a) * r, SURFACE_Y + Math.sin(t * 6 + i) * 0.006, Math.sin(a) * r);
+      tmp.position.set(Math.cos(a) * r, WATER_Y.value + Math.sin(t * 6 + i) * 0.006, Math.sin(a) * r);
       tmp.scale.set(s, s * 0.6, s);
       tmp.updateMatrix();
       foam.current.setMatrixAt(i, tmp.matrix);
@@ -1059,6 +1081,10 @@ function Boil({ heatRef, game }) {
     if (Math.random() < heat * heat * 0.6) {
       sim.drop(Math.random(), Math.random(), 0.05, (Math.random() - 0.5) * 0.011 * heat);
     }
+
+    surface.current.position.y = WATER_Y.value;
+    surface.current.visible = game.fill > 0.004 && !OFF.has('water');
+    floorMat.userData.strength.value = THREE.MathUtils.smoothstep(game.fill, 0, 0.5);
 
     sim.step();
     waterMat.userData.heightmap.value = sim.texture;
@@ -1077,7 +1103,7 @@ function Boil({ heatRef, game }) {
         <BubbleMaterial />
       </instancedMesh>
 
-      <mesh position={[0, SURFACE_Y, 0]} rotation-x={-Math.PI / 2} material={waterMat} onPointerMove={poke} visible={!OFF.has('water')}>
+      <mesh ref={surface} position={[0, SURFACE_Y, 0]} rotation-x={-Math.PI / 2} material={waterMat} onPointerMove={poke}>
         <planeGeometry args={[BOUNDS, BOUNDS, 127, 127]} />
       </mesh>
 

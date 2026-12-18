@@ -11,7 +11,7 @@ const ease = (k) => k * k * k * (k * (k * 6 - 15) + 10);
 
 export function Director({ game, shot: base, cut, onReady, onMove }) {
   const tall = useThree(({ size }) => size.width / size.height < 1.1);
-  const shot = useMemo(() => ({ up: tall ? -0.02 : 0.015, ...base, ...(tall ? base.tall : null) }), [base, tall]);
+  const shot = useMemo(() => ({ up: tall ? 0.04 : 0.055, side: 0, ...base, ...(tall ? base.tall : null) }), [base, tall]);
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const s = useRef({ now: null, from: null, shot: null, k: 1, since: 0, lean: { x: 0, y: 0 }, at: new THREE.Vector3() });
   useFrame(({ camera, clock, pointer, size }, raw) => {
@@ -49,7 +49,7 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
     const drift = still ? 0 : 1;
     const yaw = c.now.yaw + c.lean.x * 0.16 + Math.sin(t * 0.27) * 0.03 * drift;
     const lift = THREE.MathUtils.lerp(c.now.lift, 1.24, above) - c.lean.y * 0.06 + Math.sin(t * 0.21 + 1) * 0.012 * drift;
-    const fit = tall ? Math.min(1.68, size.height / size.width) * 0.94 : Math.max(1, Math.min(1.4, (1.65 * size.height) / size.width));
+    const fit = tall ? Math.min(1.68, size.height / size.width) * 0.94 : Math.max(1.14, Math.min(1.4, (1.65 * size.height) / size.width));
     const creep = 1 - 0.045 * (1 - Math.exp(-c.since / 5)) * drift; // keeps slowly pushing in
     const r = THREE.MathUtils.lerp(c.now.r, Math.max(c.now.r, 6.9), above) * fit * creep;
     const [x, y, z] = c.now.at;
@@ -73,6 +73,31 @@ export function Pointers({ game, kind, svg }) {
       p.project(camera);
       return [(p.x * 0.5 + 0.5) * size.width, (0.5 - p.y * 0.5) * size.height];
     };
+    const path = el.querySelector(':scope > path');
+    const ring = el.querySelector(':scope > circle');
+    if (kind === 'knob') {
+      // a curved arrow around the knob, the way it turns
+      el.classList.toggle('is-shown', !game.moving && !game.turning);
+      ring.setAttribute('cx', -999);
+      const [cx, cy] = px(v.a.copy(game.knobPos));
+      const [ex] = px(v.b.copy(game.knobPos).setX(0.76));
+      const r = Math.abs(ex - cx);
+      const p = (deg) => `${cx + Math.cos((deg * Math.PI) / 180) * r} ${cy + Math.sin((deg * Math.PI) / 180) * r * 0.86}`;
+      path.setAttribute('d', `M${p(-215)}A${r} ${r * 0.86} 0 0 1 ${p(-58)}`);
+      return;
+    }
+    if (kind === 'jug') {
+      const jug = game.jug;
+      const on = Boolean(jug?.pos && jug.mode === 'home' && jug.away < 0.1 && !game.moving);
+      el.classList.toggle('is-shown', on);
+      if (!on) return;
+      const a = px(v.a.copy(jug.pos));
+      const b = px(v.b.set(0.5, 2.5, 0.1));
+      ring.setAttribute('cx', a[0]);
+      ring.setAttribute('cy', a[1]);
+      path.setAttribute('d', `M${a[0]} ${a[1] - 50}Q${a[0]} ${b[1] - 20} ${b[0]} ${b[1]}`);
+      return;
+    }
     const egg = kind === 'egg' ? game.eggs.find((e) => e.state === 'home') : game.eggs[game.focus];
     const busy = game.moving || game.eggs.some((e) => e.state === 'held' || e.path);
     el.classList.toggle('is-shown', Boolean(kind && egg && !busy));
@@ -82,7 +107,7 @@ export function Pointers({ game, kind, svg }) {
     el.querySelector(':scope > circle').setAttribute('cy', a[1]);
     let d = '';
     if (kind !== 'tap') {
-      const b = kind === 'egg' ? px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1)) : px(v.b.set(1.55, 2.05, 0.1));
+      const b = kind === 'egg' ? px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1)) : px(v.b.set(1.6, 2.5, 0.1));
       const top = Math.min(a[1], b[1]) - size.height * (kind === 'egg' ? 0.13 : 0.05);
       d = `M${a[0]} ${a[1] - 46}Q${(a[0] + b[0]) / 2} ${top} ${b[0]} ${b[1]}`;
     }

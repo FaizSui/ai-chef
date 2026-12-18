@@ -24,7 +24,7 @@ export const EGG_COUNT = 3;
 const homes = (aspect) =>
   aspect >= 1.1
     ? [[-2.15, 1.15], [-1.88, 0.12], [-2.6, -0.65]]
-    : [[-0.82, 1.84], [0, 2.02], [0.82, 1.84]];
+    : [[-0.95, 2.25], [0, 2.75], [0.95, 2.25]];
 const SPOTS = [[0, 0.2], [0, 0.2], [0, 0.2]]; // where eggs settle in the pot
 
 // --- the cut face: colored by how hot or how cooked each ring of the egg is ---
@@ -162,7 +162,9 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
 
   const home = (e) => {
     const [x, z] = homes(size.width / size.height)[e.i];
-    return [x, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
+    // on a phone there's no room for them until it's their turn
+    const wait = size.width / size.height < 1.1 && ['pour', 'light', 'boil'].includes(game.step) ? 7 : 0;
+    return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
   const fresh = (e) => Object.assign(e, { egg: createEgg('large'), time: 0, result: null, pop: 1, log: [] });
 
@@ -264,9 +266,9 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     }
     const onPlane = (z) => v.p.copy(origin).addScaledVector(direction, (z - origin.z) / direction.z);
     onPlane(0.3);
-    if (v.p.y < 0.55) onPlane(Math.abs(v.p.x) < 1.5 ? 2.0 : 0.9); // in front of the pot
+    if (v.p.y < 0.9) onPlane(Math.abs(v.p.x) < 1.5 ? 2.0 : 0.9); // in front of the pot
     const overPot = Math.abs(v.p.x) < 1.5 && v.p.z < 1;
-    v.p.y = Math.min(3.1, Math.max(v.p.y, overPot ? CLEAR : 0.4));
+    v.p.y = Math.min(3.6, Math.max(v.p.y, overPot ? CLEAR : 0.4));
     v.overPot = Math.abs(v.p.x) < 1.15 && overPot;
     return v.p;
   };
