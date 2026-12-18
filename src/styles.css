@@ -1349,6 +1349,7 @@ button.button:disabled {
   line-height: 0.82;
   letter-spacing: -0.015em;
   text-align: center;
+  text-wrap: balance;
 }
 
 .sim-canvas {
@@ -1363,26 +1364,67 @@ button.button:disabled {
   opacity: 1;
 }
 
-.sim-control {
+.sim-controls {
   position: absolute;
   z-index: 2;
   left: 50%;
   bottom: max(26px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: auto auto;
-  gap: 8px 24px;
-  width: min(340px, 78vw);
+  grid-template-columns: 10.5rem minmax(0, 17rem) 10.5rem;
+  align-items: center;
+  gap: 14px 28px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   transform: translateX(-50%);
+}
+
+.sim-button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: #fbf1e0;
+  box-shadow: 0 5px 0 #c9b794;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #123f47;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.sim-button:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #c9b794;
+}
+
+.sim-button[aria-pressed='true'] {
+  background: var(--yolk);
+  box-shadow: 0 5px 0 #b97700;
+}
+
+.sim-button[aria-pressed='true']:active {
+  box-shadow: 0 1px 0 #b97700;
+}
+
+.sim-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.sim-heat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 17rem;
+  max-width: 100%;
   font-weight: 650;
 }
 
-.sim-control output {
-  grid-row: 1;
-  grid-column: 2;
-  justify-self: end;
+.sim-heat output {
+  font-variant-numeric: tabular-nums;
 }
 
-.sim-control input {
+.sim-heat input {
   grid-column: 1 / -1;
   width: 100%;
   height: 28px;
@@ -1390,11 +1432,133 @@ button.button:disabled {
   accent-color: var(--yolk);
 }
 
-@media (max-width: 820px) {
+/* what the colors inside the egg mean */
+.sim-scale {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 17rem;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.sim-scale i {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ramp);
+}
+
+.sim-note {
+  position: absolute;
+  z-index: 2;
+  top: 42%;
+  right: max(28px, 4vw);
+  width: min(17rem, 21vw);
+  pointer-events: none;
+}
+
+.sim-note h2 {
+  font-size: clamp(1.5rem, 2.4vw, 2.25rem);
+  font-weight: 800;
+  font-stretch: 78%;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+
+.sim-note p {
+  margin-top: 10px;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.sim-note .sim-note-time {
+  font-weight: 700;
+  color: var(--yolk);
+}
+
+/* timers that follow each egg */
+.sim-tags p {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  line-height: 1.25;
+  margin: 0;
+  padding: 4px 10px 5px;
+  border-radius: 10px;
+  background: rgba(6, 40, 46, 0.82);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.sim-tags p.is-shown {
+  opacity: 1;
+}
+
+.sim-tags b {
+  font-weight: 750;
+}
+
+.sim-tags span:empty {
+  display: none;
+}
+
+@media (max-width: 820px), (max-aspect-ratio: 11/10) {
   .sim-title {
-    top: 11svh;
+    top: 70px;
     padding: 0 16px;
-    font-size: 21vw;
+    font-size: min(17vw, 8.6svh);
+  }
+
+  .sim-controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: calc(100vw - 32px);
+  }
+
+  .sim-heat {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .sim-scale {
+    width: 100%;
+    bottom: calc(100% + 8px);
+  }
+
+  .sim-note {
+    top: calc(78px + 2 * min(17vw, 8.6svh) * 0.86);
+    right: 20px;
+    left: 20px;
+    width: auto;
+    text-align: center;
+  }
+
+  .sim-note p {
+    margin-top: 4px;
+    font-size: 0.9375rem;
+  }
+
+  .sim-note .sim-note-time {
+    display: none;
+  }
+
+  .sim-tags p {
+    padding: 3px 7px 4px;
+    font-size: 0.8125rem;
   }
 }
 

@@ -106,6 +106,15 @@ Every science claim on the site, with how sure we are. Every item that was marke
 | Temperature stays at 212°F while the water boils off, then climbs. | OK | The key physics; shown on the live graph. |
 | Stages (melting, sizzling, quiet, golden, brown, burnt) and their timing. | Illustrative | `src/data/butter.js` is a tuned cartoon: pan heat, water boil-off, browning faster at higher temperature, and carryover from the hot pan. Browning happens in the model around 270–300°F, in line with common descriptions. On medium heat it browns at about 7 minutes, which matches typical recipes. |
 
+## Boiled eggs simulation (`?spike=pot`)
+| Claim or behavior | Status | Notes |
+|---|---|---|
+| Heat moves from the shell inward; the colors inside the egg show the temperature of each layer. | OK | Uses the Egg Heat Lab's conduction model (`src/data/eggheat.js`). The color scale runs from 40°F (fridge) to 212°F. |
+| Water never gets hotter than 212°F, however high the burner is. | OK | At sea level. The readout stops there. |
+| Lower heat holds the water below boiling (about 155 to 210°F). | Illustrative | Real simmering water is about 185 to 205°F. The exact link between the slider and the temperature is made up, and it warms and cools faster than real life. |
+| Time in the water runs 40 times faster than real life. | Illustrative | Shown as egg time (6:40 is about 10 real seconds). |
+| A lifted egg is cooled as if in ice water before it opens. | OK, simplified | Same 90-second ice bath as the Egg Heat Lab, so a little carryover cooking happens. The animation only says "Cooling." |
+
 ## Sources
 1. Egg white protein denaturation temperatures (review table): https://pmc.ncbi.nlm.nih.gov/articles/PMC4452139/table/Tab1
 2. Coagulation, *Modern Pastry and Plated Dessert Techniques*: https://opentextbc.ca/modernpastryandplateddesserts/chapter/coagulation/

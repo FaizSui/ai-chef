@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { FLOOR_Y, POT_H, POT_Y, SURFACE_Y } from './dims.js';
+import { makeEggGeometry, makeEggMaterial } from './eggs.js';
+import { createEgg, heat, judge, ringCount, formatClock, YOLK_FRACTION, ICE_F, ICE_SECONDS, LAB_SPEED } from '../data/eggheat.js';
+
+// Eggs you can pick up, drop in the water, cook and lift out again. Each one
+// carries the real heat-conduction model from the Egg Heat Lab (data/eggheat.js),
+// so what you see when it's cut open is what the math says.
+
+const SCALE = 0.32; // half the egg's length
+const LIE = 0.76 * SCALE; // center height when lying on its side
+const WATER_TOP = POT_Y + SURFACE_Y;
+const WATER_BED = POT_Y + FLOOR_Y + LIE - 0.008;
+const CLEAR = POT_Y + POT_H + 0.42; // how high a held egg floats over the pot
+const COOKED_ENOUGH = 15; // seconds in the water before lifting it out counts
+export const EGG_COUNT = 3;
+
+const homes = (aspect) =>
+  aspect >= 1.1
+    ? [[-2.6, -0.65], [-1.88, 0.12], [-2.15, 1.15]]
+    : [[-0.82, 2.0], [0, 2.22], [0.82, 2.0]];
+const SPOTS = [[-0.42, 0.22], [0.42, 0.08], [0.02, -0.46]]; // where eggs settle in the pot
+
+// --- the cut face: colored by how hot or how cooked each ring of the egg is ---
+export const HEAT_STOPS = ['#2a62dc', '#8a4bd1', '#e04f78', '#ff9431', '#ffe76a']; // 40°F to 212°F
+function makeSectionMaterial() {
+  const uniforms = {
+    ringT: { value: new Float32Array(ringCount + 1).fill(40) },
+    ringMax: { value: new Float32Array(ringCount + 1).fill(40) },
+    hot: { value: 0 },
+    heatView: { value: 0 },
+  };
+  const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.2, side: THREE.DoubleSide, transparent: true });
+  m.userData.uniforms = uniforms;
+  const stops = HEAT_STOPS.map((h) => new THREE.Color(h).toArray().map((v) => v.toFixed(4)).join(', '));
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vEgg;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvEgg = position.xy / ${SCALE.toFixed(3)};`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec2 vEgg;
+         uniform float ringT[${ringCount + 1}];
+         uniform float ringMax[${ringCount + 1}];
+         uniform float hot;
+         uniform float heatView;
+         // 0 at the center, 1 at the shell, following the egg's own outline
+         float eggRing(vec2 p) {
+           float f = max(length(vec2(p.x / 0.76, p.y)), 1e-3);
+           for (int i = 0; i < 3; i++) f = max(length(vec2(p.x / (0.76 * (1.0 - 0.14 * clamp(p.y / f, -1.0, 1.0))), p.y)), 1e-3);
+           return clamp(f, 0.0, 1.0);
+         }
+         vec3 heatColor(float tempF) {
+           float t = clamp((tempF - 40.0) / 172.0, 0.0, 1.0) * 4.0;
+           vec3 c = mix(vec3(${stops[0]}), vec3(${stops[1]}), clamp(t, 0.0, 1.0));
+           c = mix(c, vec3(${stops[2]}), clamp(t - 1.0, 0.0, 1.0));
+           c = mix(c, vec3(${stops[3]}), clamp(t - 2.0, 0.0, 1.0));
+           return mix(c, vec3(${stops[4]}), clamp(t - 3.0, 0.0, 1.0));
+         }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float f = eggRing(vEgg);
+         float at = f * ${ringCount.toFixed(1)};
+         int i0 = int(floor(at));
+         int i1 = min(i0 + 1, ${ringCount});
+         float tempF = mix(ringT[i0], ringT[i1], fract(at));
+         float peakF = mix(ringMax[i0], ringMax[i1], fract(at));
+         float yolk = 1.0 - smoothstep(${(YOLK_FRACTION - 0.012).toFixed(3)}, ${(YOLK_FRACTION + 0.012).toFixed(3)}, f);
+         float shell = smoothstep(0.955, 0.97, f);
+         vec3 white = mix(vec3(0.5, 0.6, 0.6), vec3(0.93, 0.92, 0.87), smoothstep(140.0, 178.0, peakF));
+         vec3 yolkColor = mix(vec3(1.0, 0.33, 0.01), vec3(0.93, 0.6, 0.15), smoothstep(145.0, 166.0, peakF));
+         float green = step(150.0, hot) * (0.6 + 0.4 * clamp((hot - 150.0) / 200.0, 0.0, 1.0)) * smoothstep(0.11, 0.02, abs(f - ${YOLK_FRACTION.toFixed(2)}) - 0.01);
+         yolkColor = mix(yolkColor, vec3(0.2, 0.25, 0.12), green);
+         vec3 cooked = mix(mix(white, yolkColor, yolk), vec3(0.9, 0.82, 0.72), shell);
+         diffuseColor.rgb = cooked * (1.0 - heatView);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         // runny yolk is glossy, set yolk is matte and crumbly
+         roughnessFactor = mix(0.45, mix(0.08, 0.85, smoothstep(145.0, 166.0, peakF)), yolk);`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `float yolkLine = 1.0 - smoothstep(0.004, 0.014, abs(f - ${YOLK_FRACTION.toFixed(2)}));
+         vec3 thermal = mix(heatColor(tempF), vec3(1.0), yolkLine * 0.55);
+         thermal = mix(thermal, vec3(1.0, 0.95, 0.88), shell);
+         outgoingLight = mix(outgoingLight, thermal * 0.8, heatView);
+         #include <opaque_fragment>`
+      );
+  };
+  return m;
+}
+
+function makeSectionGeometry() {
+  const shape = new THREE.Shape();
+  const at = (a) => [Math.sin(a) * (1 + 0.14 * Math.cos(a)) * 0.76 * SCALE, -Math.cos(a) * SCALE];
+  for (let i = 0; i <= 96; i++) {
+    const [x, y] = at((i / 96) * Math.PI * 2);
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  return new THREE.ShapeGeometry(shape);
+}
+
+export function Eggs({ game, tags, onEgg, start = {} }) {
+  const { camera, gl, size, pointer } = useThree();
+  const groups = useRef([]);
+  const wholes = useRef([]);
+  const cuts = useRef([]);
+  const others = useRef([]);
+  const geo = useMemo(() => ({ whole: makeEggGeometry(SCALE), half: makeEggGeometry(SCALE, Math.PI / 2, Math.PI), face: makeSectionGeometry() }), []);
+  const shell = useMemo(() => {
+    const m = makeEggMaterial();
+    m.side = THREE.DoubleSide;
+    return m;
+  }, []);
+  const faces = useMemo(() => Array.from({ length: EGG_COUNT }, makeSectionMaterial), []);
+  const v = useMemo(() => ({ ray: new THREE.Raycaster(), p: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), e: new THREE.Euler() }), []);
+  const callback = useRef(onEgg);
+  const counted = useRef(start.eggs || 0);
+  callback.current = onEgg;
+
+  useMemo(() => {
+    const slots = homes(size.width / size.height);
+    game.eggs = slots.map(([x, z], i) => {
+      const egg = createEgg('large');
+      const inPot = i < (start.eggs || 0);
+      if (inPot && start.cook) heat(egg, start.cook, 212);
+      return {
+        i,
+        state: inPot ? 'water' : 'home',
+        pos: inPot ? new THREE.Vector3(SPOTS[i][0], WATER_BED, SPOTS[i][1]) : new THREE.Vector3(x, LIE, z),
+        vel: new THREE.Vector3(),
+        egg,
+        time: inPot ? start.cook || 0 : 0,
+        result: null,
+        path: null,
+        u: 0,
+        pop: 1,
+        turn: 0.5 - i * 0.6,
+      };
+    });
+  }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const home = (e) => homes(size.width / size.height)[e.i];
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), time: 0, result: null, pop: 1 });
+
+  // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
+  const fly = (e, state, to) => {
+    const a = e.pos.clone();
+    const b = new THREE.Vector3(...to);
+    const top = Math.max(a.y, b.y, CLEAR + 0.3);
+    e.path = new THREE.CubicBezierCurve3(a, new THREE.Vector3(a.x, top + 0.7, a.z), new THREE.Vector3(b.x, top + 0.5, b.z), b);
+    e.u = 0;
+    e.state = state;
+  };
+  const goHome = (e) => {
+    const [x, z] = home(e);
+    fly(e, 'returning', [x, LIE, z]);
+  };
+
+  useEffect(() => {
+    game.toss = () => {
+      const e = game.eggs.find((o) => o.state === 'home') || game.eggs.find((o) => o.state === 'open');
+      if (!e) return;
+      if (e.state === 'open') fresh(e);
+      fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
+    };
+    game.lift = () => {
+      const e = game.eggs.filter((o) => o.state === 'water').sort((a, b) => b.time - a.time)[0];
+      if (!e) return;
+      goHome(e);
+    };
+    const release = () => {
+      const e = game.eggs.find((o) => o.state === 'held');
+      if (!e) return;
+      gl.domElement.style.cursor = '';
+      // Go by where the player let go: after a quick flick the egg is still catching up.
+      const aim = holdPoint(pointer);
+      const overPot = Math.abs(aim.x) < 1.15 && aim.y >= CLEAR - 0.01;
+      if (!overPot) goHome(e);
+      else if (Math.abs(e.pos.x) < 0.9 && e.pos.y > CLEAR - 0.5) {
+        e.state = 'falling';
+        e.vel.set(e.vel.x * 0.15, Math.min(0, e.vel.y * 0.2), 0);
+      } else fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+  });
+
+  const grab = (i) => (ev) => {
+    const e = game.eggs[i];
+    if (!['home', 'open', 'water'].includes(e.state)) return;
+    ev.stopPropagation();
+    gl.domElement.setPointerCapture?.(ev.pointerId);
+    gl.domElement.style.cursor = 'grabbing';
+    if (e.state === 'open') fresh(e);
+    if (e.state === 'water') game.splash(e.pos.x, e.pos.z, 0.35);
+    e.state = 'held';
+    e.vel.set(0, 0, 0);
+  };
+
+  // Where a held egg should be: under the pointer, but lifted clear of the pot.
+  const holdPoint = (pointer) => {
+    v.ray.setFromCamera(pointer, camera);
+    const { origin, direction } = v.ray.ray;
+    const onPlane = (z) => v.p.copy(origin).addScaledVector(direction, (z - origin.z) / direction.z);
+    onPlane(0.3);
+    if (v.p.y < 0.55) onPlane(Math.abs(v.p.x) < 1.5 ? 2.0 : 0.9); // in front of the pot
+    const overPot = Math.abs(v.p.x) < 1.5 && v.p.z < 1;
+    v.p.y = Math.min(3.1, Math.max(v.p.y, overPot ? CLEAR : 0.4));
+    return v.p;
+  };
+
+  useFrame(({ clock, pointer }, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 30);
+    const t = clock.elapsedTime;
+    const inside = game.look > 0.5;
+    const boil = game.boil.current;
+
+    const count = game.eggs.filter((o) => o.state === 'water').length;
+    if (count !== counted.current) {
+      counted.current = count;
+      callback.current({ kind: 'count', count });
+    }
+
+    for (const e of game.eggs) {
+      const { pos, vel } = e;
+      if (e.state === 'held') {
+        // a soft spring, so it trails the pointer a little and swings
+        const target = holdPoint(pointer);
+        vel.addScaledVector(v.x.copy(target).sub(pos), 190 * dt).multiplyScalar(Math.exp(-20 * dt));
+        pos.addScaledVector(vel, dt);
+      } else if (e.state === 'falling') {
+        vel.y -= 11 * dt;
+        pos.addScaledVector(vel, dt);
+        pos.x += (SPOTS[e.i][0] * 0.8 - pos.x) * dt * 3;
+        pos.z += (SPOTS[e.i][1] * 0.8 - pos.z) * dt * 3;
+        if (pos.y < WATER_TOP + LIE * 0.5) {
+          e.state = 'water';
+          game.splash(pos.x, pos.z, Math.min(1, Math.abs(vel.y) / 4.5));
+          callback.current({ kind: 'in' });
+        }
+      } else if (e.state === 'water') {
+        // sinks with drag, then gets jostled along the bottom by the boil
+        vel.y += (-5.5 - vel.y * 5) * dt;
+        vel.x += ((SPOTS[e.i][0] - pos.x) * 4 - vel.x * 3 + Math.sin(t * 3.1 + e.i * 2) * boil * 0.6) * dt;
+        vel.z += ((SPOTS[e.i][1] - pos.z) * 4 - vel.z * 3) * dt;
+        pos.addScaledVector(vel, dt);
+        const bed = WATER_BED + Math.abs(Math.sin(t * 6.3 + e.i * 1.7)) * 0.035 * boil * boil;
+        if (pos.y < bed) {
+          pos.y = bed;
+          vel.y = 0;
+        }
+        heat(e.egg, dt * LAB_SPEED, game.waterF);
+        e.time += dt * LAB_SPEED;
+      } else if (e.path) {
+        e.u = Math.min(1, e.u + dt / (e.state === 'tossed' ? 0.75 : 0.95));
+        const k = e.u * e.u * (3 - 2 * e.u);
+        e.path.getPoint(k, pos);
+        if (e.u === 1) {
+          e.path = null;
+          if (e.state === 'tossed') {
+            e.state = 'falling';
+            vel.set(0, -1, 0);
+          } else if (e.time > COOKED_ENOUGH) {
+            e.state = 'cooling';
+            e.u = 0;
+          } else e.state = 'home';
+        }
+      } else if (e.state === 'cooling') {
+        e.u += dt / 1.1;
+        heat(e.egg, (dt / 1.1) * ICE_SECONDS, ICE_F);
+        if (e.u >= 1) {
+          e.result = judge(e.egg);
+          e.state = 'open';
+          e.pop = 0;
+          callback.current({ kind: 'result', result: e.result, time: e.time });
+        }
+      } else {
+        const [x, z] = home(e); // also follows a window resize
+        pos.x += (x - pos.x) * Math.min(1, dt * 8);
+        pos.z += (z - pos.z) * Math.min(1, dt * 8);
+        pos.y = LIE;
+      }
+
+      // tell the water, so it makes way
+      const wet = pos.y < WATER_TOP + 0.45 && Math.abs(pos.x) < 1 && ['water', 'falling', 'held', 'returning'].includes(e.state);
+      game.sim?.moveObject(e.i, pos.x, pos.y - WATER_TOP, pos.z, wet ? 0.27 : 0);
+
+      // --- draw ---
+      const g = groups.current[e.i];
+      if (!g) continue;
+      const open = e.state === 'open';
+      const sliced = open || (inside && e.state === 'water');
+      wholes.current[e.i].visible = !sliced;
+      cuts.current[e.i].visible = sliced;
+      others.current[e.i].visible = open;
+      g.position.copy(pos);
+      e.pop = Math.min(1, e.pop + dt * 2.2);
+      const spring = 1 + Math.sin(e.pop * 9) * Math.exp(-e.pop * 5) * 0.35 * (open ? 1 : 0);
+      g.scale.setScalar(spring);
+      if (open) {
+        // two halves side by side, cut faces up toward you
+        v.q.setFromEuler(v.e.set(-0.72, 0, 0));
+        g.position.y = 0.22;
+        cuts.current[e.i].position.set(-0.26, 0, 0);
+        others.current[e.i].position.set(0.26, 0, 0);
+      } else if (sliced) {
+        // long axis across the view, cut face toward the camera
+        v.z.copy(camera.position).sub(pos).multiply(v.p.set(1, 0.7, 1)).normalize();
+        v.y.set(0, 1, 0).cross(v.z).normalize();
+        v.x.crossVectors(v.y, v.z);
+        v.q.setFromRotationMatrix(v.m.makeBasis(v.x, v.y, v.z));
+        cuts.current[e.i].position.set(0, 0, 0);
+      } else {
+        const j = e.state === 'water' ? boil * boil : 0;
+        const swing = e.state === 'held' ? THREE.MathUtils.clamp(-vel.x * 0.09, -0.6, 0.6) : 0;
+        const spin = e.path ? e.u * Math.PI * 2 : 0;
+        v.q.setFromEuler(v.e.set(Math.cos(t * 4.3 + e.i * 2) * 0.05 * j, e.turn, Math.PI / 2 + swing + spin + Math.sin(t * 5 + e.i) * 0.07 * j, 'YXZ'));
+      }
+      g.quaternion.slerp(v.q, open || e.path ? 1 : Math.min(1, dt * 14));
+
+      const u = faces[e.i].userData.uniforms;
+      u.ringT.value.set(e.egg.T);
+      u.ringMax.value.set(e.egg.max);
+      u.hot.value = e.egg.hot;
+      u.heatView.value = open ? 0 : 1;
+
+      // --- the label that follows it ---
+      const tag = tags.current[e.i];
+      if (tag) {
+        const show = e.state === 'water' || e.state === 'cooling';
+        tag.classList.toggle('is-shown', show);
+        if (show) {
+          v.p.copy(pos);
+          v.p.y = e.state === 'water' ? (inside ? pos.y + (e.i === 2 ? 0.6 : 0.3) : WATER_TOP + 0.1) : pos.y + 0.5;
+          v.p.project(camera);
+          tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height).toFixed(1)}px)`;
+          tag.firstChild.textContent = e.state === 'cooling' ? 'Cooling' : formatClock(e.time);
+          tag.lastChild.textContent = inside && e.state === 'water' ? `${Math.round(e.egg.T[0])}°F inside` : '';
+        }
+      }
+    }
+  });
+
+  return Array.from({ length: EGG_COUNT }, (_, i) => (
+    <group key={i} ref={(o) => (groups.current[i] = o)}>
+      <mesh ref={(o) => (wholes.current[i] = o)} geometry={geo.whole} material={shell} castShadow receiveShadow />
+      <group ref={(o) => (cuts.current[i] = o)} visible={false}>
+        <mesh geometry={geo.half} material={shell} castShadow />
+        <mesh geometry={geo.face} material={faces[i]} renderOrder={5.5} />
+      </group>
+      <group ref={(o) => (others.current[i] = o)} visible={false}>
+        <mesh geometry={geo.half} material={shell} castShadow />
+        <mesh geometry={geo.face} material={faces[i]} />
+      </group>
+      {/* a bigger invisible target, so small fingers can grab it */}
+      <mesh
+        visible={false}
+        onPointerDown={grab(i)}
+        onPointerOver={() => gl.domElement.style.cursor !== 'grabbing' && (gl.domElement.style.cursor = 'grab')}
+        onPointerOut={() => gl.domElement.style.cursor !== 'grabbing' && (gl.domElement.style.cursor = '')}
+      >
+        <sphereGeometry args={[0.46, 12, 8]} />
+      </mesh>
+    </group>
+  ));
+}

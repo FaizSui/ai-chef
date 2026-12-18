@@ -3,8 +3,11 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
-import { makeEggGeometry, makeEggMaterial } from './eggs.js';
+import { BOUNDS, FLOOR_Y, POT_H, POT_Y, R_IN, SURFACE_Y, createGame } from './dims.js';
+import { Eggs, EGG_COUNT, HEAT_STOPS } from './Eggs.jsx';
+import { CUT, GlassPot, useLookInside } from './GlassPot.jsx';
 import { PageComposite, PageShadow, StudioLights } from './pageStage.jsx';
+import { formatClock } from '../data/eggheat.js';
 
 // Quality spike: a pot of boiling water with eggs, on a gas burner.
 // Art direction: stylized realistic, like a Pixar film or a Fortnite trailer.
@@ -13,12 +16,6 @@ import { PageComposite, PageShadow, StudioLights } from './pageStage.jsx';
 // The pot sits directly on the web page: the canvas is see-through, and the
 // headline behind it is ordinary page text.
 
-const R_IN = 1; // inner radius of the pot
-const BOUNDS = R_IN * 2;
-const FLOOR_Y = 0.1;
-const SURFACE_Y = 0.84;
-const POT_H = 0.95;
-const POT_Y = 0.34; // where the pot sits, on the burner grate
 // Caustics use a steeper light than the scene's key light, so the pattern lands
 // on the part of the pot floor you can see.
 const CAUSTIC_LIGHT = new THREE.Vector3(0.2, -1, 0.25).normalize();
@@ -69,6 +66,7 @@ const RED_LINEAR = new THREE.Color(POT_RED).toArray().map((v) => v.toFixed(4)).j
 //                              12 frames, plus the measured render cost per frame
 //   &every=4                   simulation frames between captured frames (60 per second)
 //   &warmup=240                frames to run before capturing; &ramp=1 sweeps the heat 0 → 1
+//   ?look=1&eggs=2&cook=240    start inside the glass pot with 2 eggs that have cooked 240 seconds
 //   &timed=60                  frames to time, and to check for rendering failures
 //   ?still=1                   run the warm-up, then freeze, to see one frame on the real page
 const params = new URLSearchParams(window.location.search);
@@ -78,7 +76,20 @@ const QUALITY_LEVELS = ['low', 'medium', 'high'];
 const FORCED_QUALITY = QUALITY_LEVELS.includes(params.get('quality')) ? params.get('quality') : null;
 // ?off=bloom,shadow,water leaves pieces out, to measure what each one costs
 const OFF = new Set((params.get('off') || '').split(','));
+const START = { eggs: Math.min(3, Number(params.get('eggs')) || 0), cook: Number(params.get('cook')) || 0 };
 const DPR = { low: 1, medium: 1.25, high: 2 };
+
+const NOTES = {
+  start: { title: 'Firm white, runny yolk', text: 'That’s the goal. Drag an egg into the water to start.' },
+  cooking: { title: 'It’s cooking', text: 'Drag it out when you think it’s ready. Look inside to watch the heat move in.' },
+};
+const RESULTS = {
+  'runny-white': { title: 'Too soon', text: 'The white next to the yolk never got hot enough to set. Leave the next one in longer.' },
+  jammy: { title: 'You got it', text: 'The white is firm, but the heat hadn’t reached the middle of the yolk yet, so it’s still runny.' },
+  fudgy: { title: 'So close', text: 'The yolk is thick all the way through. Take the next one out about a minute sooner.' },
+  hard: { title: 'Hard-boiled', text: 'The heat made it all the way to the middle, so the whole yolk is firm. Try for a runny one.' },
+  green: { title: 'Overcooked', text: 'Iron from the yolk and sulfur from the white made that green ring. It’s safe to eat, just not pretty.' },
+};
 
 export default function PotSpike() {
   const [heat, setHeat] = useState(() => Math.min(1, Math.max(0, Number(params.get('heat') ?? 0.75))));
@@ -88,6 +99,26 @@ export default function PotSpike() {
   const heatRef = useRef(heat);
   heatRef.current = heat;
   const fpsRef = useRef(null);
+  const tags = useRef([]);
+  const waterRef = useRef(null);
+  const game = useMemo(() => {
+    const g = createGame();
+    if (params.get('look') === '1') g.look = g.lookTarget = 1;
+    return g;
+  }, []);
+  const [inside, setInside] = useState(game.lookTarget === 1);
+  const [inWater, setInWater] = useState(START.eggs);
+  const [note, setNote] = useState(START.eggs ? NOTES.cooking : NOTES.start);
+
+  const onEgg = (e) => {
+    if (e.kind === 'count') setInWater(e.count);
+    if (e.kind === 'in') setNote(NOTES.cooking);
+    if (e.kind === 'result') setNote({ ...RESULTS[e.result], time: formatClock(e.time) });
+  };
+  const toggleInside = () => {
+    game.lookTarget = inside ? 0 : 1;
+    setInside(!inside);
+  };
 
   const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Gentle simmer' : heat < 0.8 ? 'Boiling' : 'Rolling boil';
 
@@ -109,18 +140,54 @@ export default function PotSpike() {
         >
           {!FORCED_QUALITY && !CAPTURE && <QualityGovernor quality={quality} setQuality={setQuality} />}
           <Suspense fallback={null}>
-            <Scene heatRef={heatRef} />
-            <CameraRig onReady={() => setReady(true)} />
+            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} waterRef={waterRef} />
+            <CameraRig game={game} onReady={() => setReady(true)} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
           <Post quality={quality} />
         </Canvas>
       </div>
 
-      <div className="sim-control">
-        <label htmlFor="heat">Heat</label>
-        <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />
-        <output htmlFor="heat">{level}</output>
+      <div className="sim-tags" aria-hidden="true">
+        {Array.from({ length: EGG_COUNT }, (_, i) => (
+          <p key={i} ref={(el) => (tags.current[i] = el)}>
+            <b />
+            <span />
+          </p>
+        ))}
+      </div>
+
+      <section className="sim-note" aria-live="polite">
+        <h2>{note.title}</h2>
+        {note.time && <p className="sim-note-time">{note.time} in the water</p>}
+        <p>{note.text}</p>
+      </section>
+
+      <div className="sim-controls">
+        {inWater > 0 ? (
+          <button type="button" className="sim-button" onClick={() => game.lift()}>
+            Take an egg out
+          </button>
+        ) : (
+          <button type="button" className="sim-button" onClick={() => game.toss()}>
+            Drop an egg in
+          </button>
+        )}
+        <div className="sim-heat">
+          <label htmlFor="heat">{level}</label>
+          <output htmlFor="heat" ref={waterRef} />
+          <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} aria-label="Heat" aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />
+        </div>
+        <button type="button" className="sim-button" aria-pressed={inside} onClick={toggleInside}>
+          {inside ? 'Close it up' : 'Look inside'}
+        </button>
+        {inside && (
+          <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
+            <span>40°F</span>
+            <i />
+            <span>212°F</span>
+          </p>
+        )}
       </div>
       <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
       {sheet && !STILL && (
@@ -147,7 +214,7 @@ function Post({ quality }) {
 // A framed shot that breathes a little and leans toward the pointer. Pulls back
 // on tall screens so the pot still fits.
 const CAM = { x: 0, y: 4.15, z: 6.1, tx: 0, ty: 1.0, tz: 0 };
-function CameraRig({ onReady }) {
+function CameraRig({ game, onReady }) {
   const lean = useRef({ x: 0, y: 0, start: null });
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   useFrame(({ camera, clock, pointer, size }, dt) => {
@@ -170,10 +237,14 @@ function CameraRig({ onReady }) {
     const dx = CAM.x - CAM.tx;
     const dy = CAM.y - CAM.ty;
     const dz = CAM.z - CAM.tz;
+    // looking inside drops the view low enough to see through the side of the glass
+    const look = THREE.MathUtils.smoothstep(game.look, 0, 1);
+    const tall = size.width / size.height < 1.1;
     const r = Math.hypot(dx, dy, dz) * back;
-    const elevation = Math.asin(dy / Math.hypot(dx, dy, dz)) + pitch;
-    camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, CAM.ty + Math.sin(elevation) * r, CAM.tz + Math.cos(yaw) * Math.cos(elevation) * r);
-    camera.lookAt(CAM.tx, CAM.ty, CAM.tz);
+    const elevation = Math.asin(dy / Math.hypot(dx, dy, dz)) * (1 - 0.6 * look) + pitch;
+    const ty = (tall ? 0.62 : CAM.ty) - 0.06 * look;
+    camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, ty + Math.sin(elevation) * r, CAM.tz + Math.cos(yaw) * Math.cos(elevation) * r);
+    camera.lookAt(CAM.tx, ty, CAM.tz);
   });
   return null;
 }
@@ -315,16 +386,32 @@ function CaptureDirector({ heatRef, onDone }) {
   return null;
 }
 
-function Scene({ heatRef }) {
+function Scene({ heatRef, game, tags, onEgg, waterRef }) {
+  useLookInside(game);
+  // The water warms and cools toward what the burner can hold, and never goes
+  // past 212°F, where it boils. How hard it bubbles follows from both.
+  useFrame((_, dt) => {
+    const heat = heatRef.current;
+    const holds = heat < 0.06 ? 75 : Math.min(212, 145 + heat * 160);
+    const rate = holds > game.waterF ? 0.12 + heat * 0.5 : 0.09;
+    game.waterF += (holds - game.waterF) * (1 - Math.exp(-rate * Math.min(dt, 0.1)));
+    game.boil.current = heat * THREE.MathUtils.smoothstep(game.waterF, 160, 210);
+    if (waterRef.current) {
+      const text = `${Math.round(game.waterF)}°F`;
+      if (waterRef.current.textContent !== text) waterRef.current.textContent = text;
+    }
+  });
   return (
     <>
       <StudioLights />
       <PageShadow />
       <Burner heatRef={heatRef} />
+      <Eggs game={game} tags={tags} onEgg={onEgg} start={START} />
       <group position={[0, POT_Y, 0]}>
         <Pot />
-        <Boil heatRef={heatRef} />
-        <SteamPuffs heatRef={heatRef} />
+        <GlassPot game={game} />
+        <Boil heatRef={game.boil} game={game} />
+        <SteamPuffs heatRef={game.boil} />
       </group>
     </>
   );
@@ -485,14 +572,16 @@ function PotMaterial() {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.flameHeat = FLAME.heat;
       shader.uniforms.flameTime = FLAME.time;
+      shader.uniforms.cut = CUT;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nuniform float flameHeat;\nuniform float flameTime;\n' + ENAMEL_SPECK + NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nuniform float flameHeat;\nuniform float flameTime;\nuniform float cut;\n' + ENAMEL_SPECK + NOISE)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
+           if (vLocal.y > cut) discard;
            float rr = length(vLocal.xz);
            bool outside = rr > ${(R_IN + 0.02).toFixed(3)} || vLocal.y < 0.04;
            vec2 sp = vec2(atan(vLocal.z, vLocal.x) * 22.0, vLocal.y * 22.0);
@@ -535,7 +624,7 @@ const MAX_BLOOPS = 60;
 const MAX_DROPLETS = 80;
 const FOAM = 90;
 
-function Boil({ heatRef }) {
+function Boil({ heatRef, game }) {
   const { gl } = useThree();
   const sim = useMemo(() => createWaterSim(gl), [gl]);
   const caustics = useMemo(() => createCaustics(gl, { bounds: BOUNDS, surfaceY: SURFACE_Y, floorY: FLOOR_Y, light: CAUSTIC_LIGHT }), [gl]);
@@ -556,7 +645,6 @@ function Boil({ heatRef }) {
   const bloops = useRef();
   const droplets = useRef();
   const foam = useRef();
-  const eggs = useRef([]);
   const state = useMemo(
     () => ({
       bubbles: Array.from({ length: MAX_BUBBLES }, () => ({ alive: false })),
@@ -577,6 +665,30 @@ function Boil({ heatRef }) {
   };
 
   const take = (list) => list.find((o) => !o.alive);
+
+  game.sim = sim;
+  // An egg going in or coming out: a crown of droplets on top of the waves.
+  game.splash = (x, z, strength) => {
+    const n = Math.round(6 + 26 * strength);
+    for (let i = 0; i < n; i++) {
+      const p = take(state.droplets);
+      if (!p) break;
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      const out = 0.3 + Math.random() * 0.75 * strength;
+      Object.assign(p, {
+        alive: true,
+        x: x + Math.cos(a) * 0.2,
+        y: SURFACE_Y,
+        z: z + Math.sin(a) * 0.2,
+        vx: Math.cos(a) * out,
+        vz: Math.sin(a) * out,
+        vy: (1.2 + Math.random() * 1.7) * (0.5 + strength * 0.6),
+        size: 0.014 + Math.random() * 0.028,
+      });
+    }
+    const [u, v] = toUv(x, z);
+    sim.drop(u, v, 0.14, -0.05 * strength);
+  };
 
   useFrame(({ clock }, dt) => {
     dt = Math.min(dt, 1 / 30);
@@ -705,18 +817,7 @@ function Boil({ heatRef }) {
     waterMat.userData.heightmap.value = sim.texture;
     caustics.render(sim.texture);
 
-    // eggs rock when bubbles knock them
-    eggs.current.forEach((egg, k) => {
-      if (!egg) return;
-      const j = heat * heat;
-      egg.rotation.z = Math.PI / 2 + Math.sin(t * (5 + k) + k) * 0.06 * j;
-      egg.rotation.x = Math.cos(t * (4.3 + k) + k * 2) * 0.05 * j;
-      egg.position.y = FLOOR_Y + 0.235 + Math.abs(Math.sin(t * 7 + k)) * 0.012 * j;
-    });
   });
-
-  const eggMat = useMemo(() => makeEggMaterial(), []);
-  const eggGeo = useMemo(() => makeEggGeometry(), []);
 
   return (
     <group>
@@ -724,16 +825,7 @@ function Boil({ heatRef }) {
         <circleGeometry args={[R_IN - 0.06, 96]} />
       </mesh>
 
-      {[
-        [-0.34, 0.14, 0.5],
-        [0.36, -0.16, -0.7],
-      ].map(([x, z, ry], k) => (
-        <mesh key={k} ref={(m) => (eggs.current[k] = m)} geometry={eggGeo} position={[x, FLOOR_Y + 0.235, z]} rotation={[0, ry, Math.PI / 2]} castShadow receiveShadow>
-          <primitive object={eggMat} attach="material" />
-        </mesh>
-      ))}
-
-      <instancedMesh ref={bubbles} args={[null, null, MAX_BUBBLES]} frustumCulled={false}>
+      <instancedMesh ref={bubbles} args={[null, null, MAX_BUBBLES]} frustumCulled={false} renderOrder={4}>
         <sphereGeometry args={[1, 16, 12]} />
         <BubbleMaterial />
       </instancedMesh>

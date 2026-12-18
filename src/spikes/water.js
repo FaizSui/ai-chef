@@ -4,14 +4,27 @@ import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer
 // Water surface physics on the GPU: a height field where each cell pulls toward
 // its neighbours, so ripples spread, bounce off the pot wall and fade out.
 // Adapted from the three.js "webgl_gpgpu_water" example (MIT).
+// Objects moving through the water push it aside using the column-volume method
+// from threejs-water (MIT, (c) 2011 Evan Wallace, (c) 2026 Yong Su):
+// https://github.com/jeantimex/threejs-water
 
 export const SIM = 128; // cells per side
 export const MAX_DROPS = 16;
+export const MAX_OBJECTS = 3;
 
 const heightmapFrag = /* glsl */ `
   #include <common>
   uniform vec4 drops[${MAX_DROPS}]; // x, y in uv space, radius in uv, strength
   uniform float damping;
+  uniform vec4 oldObjects[${MAX_OBJECTS}]; // x, height above the surface, z, radius (0 = unused)
+  uniform vec4 newObjects[${MAX_OBJECTS}];
+  // How tall a column of water a ball displaces at this spot.
+  float displaced(vec2 p, vec4 o) {
+    float dy = o.w * exp(-pow(length(vec3(p.x - o.x, o.y, p.y - o.z)) / o.w * 1.5, 6.0));
+    float lo = min(0.0, o.y - dy);
+    float hi = min(max(0.0, o.y + dy), lo + 2.0 * dy);
+    return hi - lo;
+  }
   void main() {
     vec2 cell = 1.0 / resolution.xy;
     vec2 uv = gl_FragCoord.xy * cell;
@@ -27,6 +40,10 @@ const heightmapFrag = /* glsl */ `
       float phase = clamp(length(uv - d.xy) / d.z, 0.0, 1.0) * PI;
       next += (cos(phase) + 1.0) * 0.5 * d.w;
     }
+    vec2 p = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0); // pot coordinates, -1 to 1
+    for (int i = 0; i < ${MAX_OBJECTS}; i++) {
+      if (newObjects[i].w > 0.0) next += (displaced(p, newObjects[i]) - displaced(p, oldObjects[i])) * -0.16;
+    }
     // The pot is round: cells outside it stay flat, which makes ripples bounce off the wall.
     if (length(uv - 0.5) > 0.49) next = 0.0;
     gl_FragColor = vec4(next, h.x, 0.0, 1.0);
@@ -41,6 +58,10 @@ export function createWaterSim(renderer) {
   const drops = Array.from({ length: MAX_DROPS }, () => new THREE.Vector4());
   variable.material.uniforms.drops = { value: drops };
   variable.material.uniforms.damping = { value: 0.988 };
+  const oldObjects = Array.from({ length: MAX_OBJECTS }, () => new THREE.Vector4());
+  const newObjects = Array.from({ length: MAX_OBJECTS }, () => new THREE.Vector4());
+  variable.material.uniforms.oldObjects = { value: oldObjects };
+  variable.material.uniforms.newObjects = { value: newObjects };
   const error = gpu.init();
   if (error) console.error(error);
 
@@ -49,6 +70,12 @@ export function createWaterSim(renderer) {
     /** Push a disturbance. u, v in 0..1 across the pot; strength in world units (negative pushes down). */
     drop(u, v, radius, strength) {
       if (queue.length < MAX_DROPS) queue.push([u, v, radius, strength]);
+    },
+    /** Tell the water where object i is now (y measured from the surface). radius 0 removes it. */
+    moveObject(i, x, y, z, radius) {
+      const n = newObjects[i];
+      oldObjects[i].copy(n.w > 0 && radius > 0 ? n : n.set(x, y, z, radius));
+      n.set(x, y, z, radius);
     },
     step() {
       for (let i = 0; i < MAX_DROPS; i++) {
