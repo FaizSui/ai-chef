@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { PerformanceMonitor } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
@@ -90,9 +89,6 @@ export default function PotSpike() {
   heatRef.current = heat;
   const fpsRef = useRef(null);
 
-  const step = (dir) =>
-    setQuality((q) => QUALITY_LEVELS[Math.min(2, Math.max(0, QUALITY_LEVELS.indexOf(q) + dir))]);
-
   const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Gentle simmer' : heat < 0.8 ? 'Boiling' : 'Rolling boil';
 
   return (
@@ -111,9 +107,7 @@ export default function PotSpike() {
           style={{ touchAction: 'none' }}
           gl={{ antialias: false, alpha: true, preserveDrawingBuffer: !!CAPTURE }}
         >
-          {!FORCED_QUALITY && !CAPTURE && (
-            <PerformanceMonitor onDecline={() => step(-1)} onIncline={() => step(1)} flipflops={4} onFallback={() => setQuality('low')} />
-          )}
+          {!FORCED_QUALITY && !CAPTURE && <QualityGovernor quality={quality} setQuality={setQuality} />}
           <Suspense fallback={null}>
             <Scene heatRef={heatRef} />
             <CameraRig onReady={() => setReady(true)} />
@@ -180,6 +174,47 @@ function CameraRig({ onReady }) {
     const elevation = Math.asin(dy / Math.hypot(dx, dy, dz)) + pitch;
     camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, CAM.ty + Math.sin(elevation) * r, CAM.tz + Math.cos(yaw) * Math.cos(elevation) * r);
     camera.lookAt(CAM.tx, CAM.ty, CAM.tz);
+  });
+  return null;
+}
+
+// Picks the quality level from how long frames actually take. It uses the median
+// of many frames and skips long pauses, so switching tabs or one hiccup can't
+// lower the quality. It only steps down when the page is slow for a while, and
+// gives a higher level one more chance later.
+const WINDOW = 90; // frames per decision
+const TOO_SLOW = 1 / 42; // seconds per frame
+function QualityGovernor({ quality, setQuality }) {
+  const s = useRef({ times: [], slow: 0, good: 0, retried: false, skip: 60 });
+  useFrame((_, dt) => {
+    const g = s.current;
+    if (dt > 0.25 || document.hidden) {
+      g.times.length = 0; // came back from a pause: start over, and let things settle
+      g.skip = 30;
+      return;
+    }
+    if (g.skip > 0) return void g.skip--;
+    g.times.push(dt);
+    if (g.times.length < WINDOW) return;
+    const median = g.times.sort((a, b) => a - b)[WINDOW >> 1];
+    g.times.length = 0;
+    const level = QUALITY_LEVELS.indexOf(quality);
+    if (median > TOO_SLOW) {
+      g.good = 0;
+      if (++g.slow >= 2 && level > 0) {
+        g.slow = 0;
+        g.skip = 60;
+        setQuality(QUALITY_LEVELS[level - 1]);
+      }
+    } else {
+      g.slow = 0;
+      if (++g.good >= 8 && level < 2 && !g.retried) {
+        g.retried = true;
+        g.good = 0;
+        g.skip = 60;
+        setQuality(QUALITY_LEVELS[level + 1]);
+      }
+    }
   });
   return null;
 }
@@ -265,9 +300,12 @@ function CaptureDirector({ heatRef, onDone }) {
         ctx.font = '13px sans-serif';
         ctx.fillText(`${i + 1}  t=${shots[i].t.toFixed(2)}s  heat ${shots[i].heat.toFixed(2)}`, x + 6, y + 15);
       }
-      const ms = times.sort((a, b) => a - b)[times.length >> 1]; // median
+      const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+      const ms = median(times);
+      const fifth = Math.max(1, Math.floor(times.length / 5));
+      const drift = `${median(times.slice(0, fifth)).toFixed(1)} → ${median(times.slice(-fifth)).toFixed(1)}`; // is it slowing down?
       const note = `${shots.length} frames, ${every} sim steps apart · render cost ${ms.toFixed(1)} ms/frame (about ${Math.min(999, Math.round(1000 / ms))} fps on this machine, ${size.width}×${size.height}) · ${blackFrames} of ${times.length} frames black`;
-      window.__capture = { note, ms, frames: shots.map((s) => s.url) };
+      window.__capture = { note, ms, drift, frames: shots.map((s) => s.url) };
       onDone({ url: canvas.toDataURL('image/jpeg', 0.88), note });
     })();
     return () => {
