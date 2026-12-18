@@ -2,16 +2,17 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
-import { EffectComposer, EffectGroup, Bloom, DepthOfField, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
-import { Kitchen, makeEggGeometry, makeEggMaterial } from './Kitchen.jsx';
-import { FilmGrade, LightShafts, SUNBEAM } from './sun.js';
+import { makeEggGeometry, makeEggMaterial } from './eggs.js';
+import { PageComposite, PageShadow, StudioLights } from './pageStage.jsx';
 
 // Quality spike: a pot of boiling water with eggs, on a gas burner.
 // Art direction: stylized realistic, like a Pixar film or a Fortnite trailer.
 // Real lighting and materials, chunky exaggerated shapes, saturated warm/cool
 // color, juicy motion. Rendering: height-field water, refraction, caustics.
+// The pot sits directly on the web page: the canvas is see-through, and the
+// headline behind it is ordinary page text.
 
 const R_IN = 1; // inner radius of the pot
 const BOUNDS = R_IN * 2;
@@ -19,7 +20,7 @@ const FLOOR_Y = 0.1;
 const SURFACE_Y = 0.84;
 const POT_H = 0.95;
 const POT_Y = 0.34; // where the pot sits, on the burner grate
-// Caustics use a steeper light than the real window sun, so the pattern lands
+// Caustics use a steeper light than the scene's key light, so the pattern lands
 // on the part of the pot floor you can see.
 const CAUSTIC_LIGHT = new THREE.Vector3(0.2, -1, 0.25).normalize();
 // The burner's state, shared by everything the flames light up.
@@ -69,12 +70,15 @@ const RED_LINEAR = new THREE.Color(POT_RED).toArray().map((v) => v.toFixed(4)).j
 //                              12 frames, plus the measured render cost per frame
 //   &every=4                   simulation frames between captured frames (60 per second)
 //   &warmup=240                frames to run before capturing; &ramp=1 sweeps the heat 0 → 1
+//   &timed=60                  frames to time, and to check for rendering failures
+//   ?still=1                   run the warm-up, then freeze, to see one frame on the real page
 const params = new URLSearchParams(window.location.search);
-const CAPTURE = Number(params.get('capture')) || 0;
+const STILL = params.get('still') === '1';
+const CAPTURE = STILL ? 1 : Number(params.get('capture')) || 0;
 const QUALITY_LEVELS = ['low', 'medium', 'high'];
 const FORCED_QUALITY = QUALITY_LEVELS.includes(params.get('quality')) ? params.get('quality') : null;
-// ?off=ao,shafts,dof,bloom,smaa,shadow,water,props leaves pieces out, to measure what each one costs
-export const OFF = new Set((params.get('off') || '').split(','));
+// ?off=bloom,shadow,water leaves pieces out, to measure what each one costs
+const OFF = new Set((params.get('off') || '').split(','));
 const DPR = { low: 1, medium: 1.25, high: 2 };
 
 export default function PotSpike() {
@@ -89,75 +93,66 @@ export default function PotSpike() {
   const step = (dir) =>
     setQuality((q) => QUALITY_LEVELS[Math.min(2, Math.max(0, QUALITY_LEVELS.indexOf(q) + dir))]);
 
-  return (
-    <div className="spike">
-      <Canvas
-        shadows={OFF.has('shadow') ? false : 'percentage'}
-        dpr={CAPTURE ? 1 : Math.min(DPR[quality], window.devicePixelRatio || 1)}
-        frameloop={CAPTURE ? 'never' : 'always'}
-        camera={{ position: [0, 3.7, 4.6], fov: 42, near: 0.2, far: 40 }}
-        style={{ touchAction: 'none' }}
-        gl={{ antialias: false, preserveDrawingBuffer: !!CAPTURE, toneMappingExposure: 1.12 }}
-      >
-        {!FORCED_QUALITY && !CAPTURE && (
-          <PerformanceMonitor onDecline={() => step(-1)} onIncline={() => step(1)} flipflops={4} onFallback={() => setQuality('low')} />
-        )}
-        <Suspense fallback={null}>
-          <Scene heatRef={heatRef} />
-          <CameraRig onReady={() => setReady(true)} />
-          {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
-        </Suspense>
-        <Post quality={quality} />
-      </Canvas>
+  const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Gentle simmer' : heat < 0.8 ? 'Boiling' : 'Rolling boil';
 
-      <div className="spike-ui">
-        <label htmlFor="heat">Heat</label>
-        <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} onChange={(e) => setHeat(+e.target.value)} />
+  return (
+    <main className={`sim-page ${ready ? 'is-ready' : ''}`}>
+      <a className="sim-home" href="./">
+        AI Chef
+      </a>
+      <h1 className="sim-title">Perfect boiled eggs</h1>
+
+      <div className="sim-canvas">
+        <Canvas
+          shadows={OFF.has('shadow') ? false : 'percentage'}
+          dpr={CAPTURE ? 1 : Math.min(DPR[quality], window.devicePixelRatio || 1)}
+          frameloop={CAPTURE ? 'never' : 'always'}
+          camera={{ position: [0, 4, 6], fov: 34, near: 0.5, far: 30 }}
+          style={{ touchAction: 'none' }}
+          gl={{ antialias: false, alpha: true, preserveDrawingBuffer: !!CAPTURE }}
+        >
+          {!FORCED_QUALITY && !CAPTURE && (
+            <PerformanceMonitor onDecline={() => step(-1)} onIncline={() => step(1)} flipflops={4} onFallback={() => setQuality('low')} />
+          )}
+          <Suspense fallback={null}>
+            <Scene heatRef={heatRef} />
+            <CameraRig onReady={() => setReady(true)} />
+            {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
+          </Suspense>
+          <Post quality={quality} />
+        </Canvas>
       </div>
-      <p className={`spike-loading ${ready ? 'is-done' : ''}`}>Warming up the kitchen</p>
+
+      <div className="sim-control">
+        <label htmlFor="heat">Heat</label>
+        <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />
+        <output htmlFor="heat">{level}</output>
+      </div>
       <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
-      {sheet && (
+      {sheet && !STILL && (
         <div className="spike-sheet">
           <p>{sheet.note}</p>
           <img src={sheet.url} alt="Captured frames" />
         </div>
       )}
-    </div>
+    </main>
   );
 }
 
-// Effects get dropped one by one on slower devices; the scene itself stays the same.
-// The effects library turns off three.js's own tone mapping, so the film-style
-// color curve has to be added here as an effect, at every quality level.
+// Edges are smoothed by multisampling, which also keeps them clean against the
+// page. Slower devices lose that first, then the glow.
 function Post({ quality }) {
-  const camera = useThree((s) => s.camera);
-  const shafts = useRef();
-  useEffect(() => {
-    if (shafts.current) shafts.current.mainCamera = camera;
-  });
   return (
-    <EffectComposer multisampling={0}>
-      {quality === 'high' && !OFF.has('ao') && <N8AO aoRadius={0.45} intensity={2.2} distanceFalloff={0.6} />}
-      {quality !== 'low' && !OFF.has('shafts') && (
-        // In its own group: merged with depth of field, the blur would paint the
-        // picture from before the shafts over the background and hide them.
-        <EffectGroup>
-          <LightShafts ref={shafts} strength={0.085} />
-        </EffectGroup>
-      )}
-      {quality === 'high' && !OFF.has('dof') && <DepthOfField target={[0, 1.1, 0]} worldFocusRange={4} bokehScale={3.5} />}
-      {!OFF.has('bloom') && <Bloom mipmapBlur luminanceThreshold={1.1} luminanceSmoothing={0.4} intensity={0.55} radius={0.7} />}
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <FilmGrade />
-      <Vignette offset={0.28} darkness={0.55} />
-      {!OFF.has('smaa') && <SMAA />}
+    <EffectComposer key={quality === 'low' ? 'plain' : 'smooth'} multisampling={quality === 'low' ? 0 : 4}>
+      {quality !== 'low' && !OFF.has('bloom') && <Bloom mipmapBlur luminanceThreshold={1.1} luminanceSmoothing={0.4} intensity={0.5} radius={0.65} />}
+      <PageComposite exposure={1.1} />
     </EffectComposer>
   );
 }
 
-// A framed shot that breathes a little and leans toward the pointer, like a
-// game's cooking station. Pulls back on tall screens so the pot still fits.
-const CAM = { x: 0, y: 3.7, z: 4.6, tx: 0, ty: 1.0, tz: -0.15 };
+// A framed shot that breathes a little and leans toward the pointer. Pulls back
+// on tall screens so the pot still fits.
+const CAM = { x: 0, y: 4.15, z: 6.1, tx: 0, ty: 1.0, tz: 0 };
 function CameraRig({ onReady }) {
   const lean = useRef({ x: 0, y: 0, start: null });
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
@@ -177,7 +172,7 @@ function CameraRig({ onReady }) {
     const sway = still ? 0 : 1;
     const yaw = l.x * 0.3 + Math.sin(t * 0.31) * 0.025 * sway - intro * 0.35;
     const pitch = -l.y * 0.09 + Math.sin(t * 0.23 + 1) * 0.01 * sway + intro * 0.12;
-    const back = Math.max(1, Math.min(2, 1.0 / (size.width / size.height))) * (1 + intro * 0.35);
+    const back = Math.max(1, Math.min(1.68, 1.0 / (size.width / size.height))) * (1 + intro * 0.35);
     const dx = CAM.x - CAM.tx;
     const dy = CAM.y - CAM.ty;
     const dz = CAM.z - CAM.tz;
@@ -227,18 +222,23 @@ function CaptureDirector({ heatRef, onDone }) {
       const times = [];
       const ctx3d = gl.getContext();
       const pixel = new Uint8Array(4);
+      let blackFrames = 0;
       const timedFrame = () => {
         const start = performance.now();
         advance((t += dt));
-        ctx3d.readPixels(0, 0, 1, 1, ctx3d.RGBA, ctx3d.UNSIGNED_BYTE, pixel); // wait for the GPU to finish
+        // Reading a pixel waits for the GPU to finish. This one is in the middle of the
+        // pot: solid black there means a broken (infinite) value got spread by the glow.
+        ctx3d.readPixels(ctx3d.drawingBufferWidth >> 1, Math.round(ctx3d.drawingBufferHeight * 0.36), 1, 1, ctx3d.RGBA, ctx3d.UNSIGNED_BYTE, pixel);
         times.push(performance.now() - start);
+        if (pixel[0] + pixel[1] + pixel[2] < 6) blackFrames++;
       };
       // Time 60 frames first: a handful of frames right after loading reads far too slow.
-      for (let i = 0; i < 60 && !cancelled; i++) timedFrame();
+      const timed = Number(params.get('timed')) || 60;
+      for (let i = 0; i < timed && !cancelled; i++) timedFrame();
       for (let f = 0; f < frames && !cancelled; f++) {
         if (ramp) heatRef.current = f / Math.max(1, frames - 1);
         for (let s = 0; s < every; s++) timedFrame();
-        shots.push({ url: gl.domElement.toDataURL('image/jpeg', 0.9), t, heat: heatRef.current });
+        shots.push({ url: gl.domElement.toDataURL('image/png'), t, heat: heatRef.current });
         await yieldToBrowser();
       }
       if (cancelled) return;
@@ -250,6 +250,8 @@ function CaptureDirector({ heatRef, onDone }) {
       canvas.width = cols * cw;
       canvas.height = rows * ch;
       const ctx = canvas.getContext('2d');
+      ctx.fillStyle = getComputedStyle(document.querySelector('.sim-page')).backgroundColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < shots.length; i++) {
         const img = new Image();
         img.src = shots[i].url;
@@ -264,7 +266,7 @@ function CaptureDirector({ heatRef, onDone }) {
         ctx.fillText(`${i + 1}  t=${shots[i].t.toFixed(2)}s  heat ${shots[i].heat.toFixed(2)}`, x + 6, y + 15);
       }
       const ms = times.sort((a, b) => a - b)[times.length >> 1]; // median
-      const note = `${shots.length} frames, ${every} sim steps apart · render cost ${ms.toFixed(1)} ms/frame (about ${Math.min(999, Math.round(1000 / ms))} fps on this machine, ${size.width}×${size.height})`;
+      const note = `${shots.length} frames, ${every} sim steps apart · render cost ${ms.toFixed(1)} ms/frame (about ${Math.min(999, Math.round(1000 / ms))} fps on this machine, ${size.width}×${size.height}) · ${blackFrames} of ${times.length} frames black`;
       window.__capture = { note, ms, frames: shots.map((s) => s.url) };
       onDone({ url: canvas.toDataURL('image/jpeg', 0.88), note });
     })();
@@ -278,7 +280,8 @@ function CaptureDirector({ heatRef, onDone }) {
 function Scene({ heatRef }) {
   return (
     <>
-      <Kitchen />
+      <StudioLights />
+      <PageShadow />
       <Burner heatRef={heatRef} />
       <group position={[0, POT_Y, 0]}>
         <Pot />
@@ -349,6 +352,7 @@ function makeFlameMaterial() {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    premultipliedAlpha: true, // adds light without making the page behind it opaque
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       uniform float time;
@@ -370,10 +374,10 @@ function makeFlameMaterial() {
       uniform float heat;
       varying float vY;
       void main() {
-        vec3 core = vec3(0.6, 1.4, 3.2);
-        vec3 tip = vec3(0.15, 0.3, 1.6);
-        float a = pow(1.0 - vY, 1.3) * smoothstep(0.0, 0.06, vY);
-        gl_FragColor = vec4(mix(core, tip, vY) * a * heat, a * heat);
+        vec3 core = vec3(0.12, 0.55, 2.4);
+        vec3 tip = vec3(0.05, 0.14, 1.3);
+        float a = pow(clamp(1.0 - vY, 0.0, 1.0), 1.3) /* clamp: edge smoothing can push vY past 1, and pow of a negative is invalid */ * smoothstep(0.0, 0.06, vY);
+        gl_FragColor = vec4(mix(core, tip, vY) * a * heat, 0.0);
       }
     `,
   });
@@ -386,13 +390,14 @@ function makeGlowMaterial(flameMat) {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    premultipliedAlpha: true,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float heat; uniform float time; varying vec2 vUv;
       void main(){
         float r = length(vUv - 0.5) * 2.0;
         float ring = exp(-pow((r - 0.55) / 0.2, 2.0));
         float flicker = 0.9 + 0.1 * sin(time * 17.0);
-        gl_FragColor = vec4(vec3(0.3, 0.5, 1.0) * ring * heat * 0.16 * flicker, 1.0);
+        gl_FragColor = vec4(vec3(0.3, 0.5, 1.0) * ring * heat * 0.2 * flicker, 0.0);
       }`,
   });
 }
@@ -454,6 +459,8 @@ function PotMaterial() {
            bool outside = rr > ${(R_IN + 0.02).toFixed(3)} || vLocal.y < 0.04;
            vec2 sp = vec2(atan(vLocal.z, vLocal.x) * 22.0, vLocal.y * 22.0);
            vec3 inner = enamelColor(${ENAMEL}, sp);
+           // water takes out more red the deeper you look through it
+           inner *= mix(vec3(1.0), vec3(0.3, 0.66, 0.7), smoothstep(${(SURFACE_Y + 0.01).toFixed(3)}, 0.2, vLocal.y));
            // the flame has scorched the bottom of the pot a little
            vec3 red = vec3(${RED_LINEAR});
            float scorch = smoothstep(0.3, 0.0, vLocal.y) * (0.7 + 0.3 * vnoise3(vLocal * 7.0));
@@ -474,7 +481,7 @@ function PotMaterial() {
            else {
              // light bouncing around inside the white enamel, turning aqua with depth under water
              float depth = clamp((${SURFACE_Y.toFixed(3)} - vLocal.y) / 0.74, 0.0, 1.0);
-             outgoingLight += diffuseColor.rgb * mix(vec3(0.3, 0.27, 0.22), vec3(0.16, 0.34, 0.36), depth);
+             outgoingLight += diffuseColor.rgb * mix(vec3(0.16, 0.14, 0.11), vec3(0.02, 0.13, 0.16), depth);
            }
            #include <opaque_fragment>`
         );
@@ -497,7 +504,7 @@ function Boil({ heatRef }) {
   const waterMat = useMemo(() => {
     const m = makeWaterMaterial(BOUNDS);
     m.color.set('#f1fbfb'); // almost clear: a strong tint dyed the eggs green
-    m.envMapIntensity = 0.45; // the window is bright; full strength turns the surface milky
+    m.envMapIntensity = 0.3; // the light panels are bright; full strength turns the surface milky
     m.depthWrite = false; // lets the see-through bubbles underneath draw on top
     return m;
   }, []);
@@ -563,7 +570,7 @@ function Boil({ heatRef }) {
       }
       if (b.y > SURFACE_Y - b.size * 0.4) {
         const [u, v] = toUv(b.x, b.z);
-        sim.drop(u, v, 0.01 + b.size * 0.45, b.size * 0.25);
+        sim.drop(u, v, 0.012 + b.size * 0.5, b.size * (0.22 - 0.1 * heat));
         // a little dome pops up where a big bubble breaks the surface
         if (b.size > 0.025) {
           const d = take(state.bloops);
@@ -737,8 +744,9 @@ function BubbleMaterial() {
           varying vec3 vV;
           void main() {
             vec3 n = normalize(vN);
-            float f = pow(1.0 - abs(dot(n, vV)), 1.6);
-            float spec = pow(max(dot(reflect(-vV, n), normalize(vec3(-0.4, 0.9, 0.3))), 0.0), 40.0);
+            vec3 v = normalize(vV);
+            float f = pow(clamp(1.0 - abs(dot(n, v)), 0.0, 1.0), 1.6); // clamp: rounding can make this negative, which pow can't take
+            float spec = pow(max(dot(reflect(-v, n), normalize(vec3(-0.4, 0.9, 0.3))), 0.0), 40.0);
             vec3 c = mix(vec3(0.88, 0.95, 0.98), vec3(0.98), f) + spec * 0.9;
             gl_FragColor = vec4(c, clamp(0.06 + f * 0.6 + spec * 0.6, 0.0, 0.85));
             #include <tonemapping_fragment>
@@ -855,7 +863,6 @@ function makePuffMaterial() {
     `,
     fragmentShader: /* glsl */ `
       uniform float time;
-      ${SUNBEAM}
       varying vec2 vUv;
       varying float vAlpha;
       varying float vSeed;
@@ -871,11 +878,11 @@ function makePuffMaterial() {
         vec2 p = vUv * 2.0 - 1.0;
         float r2 = dot(p, p);
         if (r2 > 1.0) discard;
-        // soft room light, plus window light scattering through from behind:
-        // steam only glows where it crosses the sunbeam
+        // white on top, cooler underneath, with the light behind it glowing through
         vec3 ray = normalize(vWorld - cameraPosition);
-        vec3 room = mix(vec3(0.3, 0.36, 0.4), vec3(0.5, 0.52, 0.5), p.y * 0.5 + 0.5);
-        vec3 col = room + SUN_COLOR * sunbeam(vWorld) * forwardScatter(ray) * 0.75;
+        float through = pow(max(dot(ray, normalize(vec3(-3.4, 5.4, -4.6))), 0.0), 2.0);
+        vec3 col = mix(vec3(0.5, 0.66, 0.69), vec3(1.0, 0.97, 0.93), smoothstep(-0.9, 0.8, p.y - p.x * 0.5));
+        col += vec3(1.0, 0.72, 0.42) * through * 0.5;
         // Every puff samples the same cloud pattern in room space, so overlapping
         // puffs merge into one curling plume instead of reading as separate balls.
         vec2 q = vWorld.xy * vec2(2.3, 1.15) + vec2(vWorld.z * 0.9, -time * 0.85);

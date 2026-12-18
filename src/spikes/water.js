@@ -157,7 +157,7 @@ export function createCaustics(renderer, { bounds, surfaceY, floorY, size = 512,
         if (length(vUv - 0.5) > 0.49) discard;
         float oldArea = length(dFdx(oldPos)) * length(dFdy(oldPos));
         float newArea = length(dFdx(newPos)) * length(dFdy(newPos));
-        float intensity = oldArea / max(newArea, 1e-7);
+        float intensity = min(oldArea / max(newArea, 1e-7), 30.0); // keep a perfect focus from overflowing
         gl_FragColor = vec4(vec3(intensity * 0.22), 1.0);
       }
     `,
@@ -207,14 +207,14 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
         speckleGlsl
           ? `#include <color_fragment>
              // enamel speckles (enamelColor comes from the speckle GLSL passed in), plus a faint tint from the water
-             diffuseColor.rgb = enamelColor(${enamel}, vWorld.xz * ${speckleScale.toFixed(1)}) * vec3(0.9, 0.97, 0.98);`
+             diffuseColor.rgb = enamelColor(${enamel}, vWorld.xz * ${speckleScale.toFixed(1)}) * vec3(0.3, 0.66, 0.7); // deep enough to read as water; the eggs stay white`
           : '#include <color_fragment>'
       )
       .replace(
         '#include <dithering_fragment>',
         `vec2 cuv = vec2(vWorld.x / ${bounds.toFixed(3)} + 0.5, -vWorld.z / ${bounds.toFixed(3)} + 0.5);
          float c = texture2D(caustics, cuv).r;
-         gl_FragColor.rgb += diffuseColor.rgb * vec3(0.16, 0.34, 0.36); // bounced light, tinted by the water above
+         gl_FragColor.rgb += diffuseColor.rgb * vec3(0.02, 0.13, 0.16); // bounced light, tinted by the water above
          gl_FragColor.rgb += vec3(1.0, 0.95, 0.82) * max(c - 0.2, 0.0) * causticStrength * 1.4;
          #include <dithering_fragment>`
       );
