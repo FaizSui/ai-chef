@@ -214,6 +214,7 @@ export function makeFloorMaterial(causticsTexture, bounds, params, speckleGlsl =
         '#include <dithering_fragment>',
         `vec2 cuv = vec2(vWorld.x / ${bounds.toFixed(3)} + 0.5, -vWorld.z / ${bounds.toFixed(3)} + 0.5);
          float c = texture2D(caustics, cuv).r;
+         gl_FragColor.rgb += diffuseColor.rgb * vec3(0.16, 0.34, 0.36); // bounced light, tinted by the water above
          gl_FragColor.rgb += vec3(1.0, 0.95, 0.82) * max(c - 0.2, 0.0) * causticStrength * 1.4;
          #include <dithering_fragment>`
       );

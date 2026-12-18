@@ -41,7 +41,13 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `&heat=0.3` sets the starting heat.
 - `&capture=8&every=6` steps the scene frame by frame and shows 8 frames side by side, plus how long each frame took to render. `&ramp=1` sweeps the heat from 0 to 1 across the frames.
 
-Textures and the background room are CC0 from [Poly Haven](https://polyhaven.com): "Oak Wood Planks" by Dimitrios Savva and the "Lebombo" HDRI.
+- `&off=ao,shafts,dof,bloom,smaa,shadow,water` leaves out the listed pieces, to measure what each one costs.
+
+The kitchen (`src/spikes/Kitchen.jsx`) and its window light (`src/spikes/sun.js`) are meant to be shared by all four recipes.
+
+All outside art is CC0 from [Poly Haven](https://polyhaven.com), with textures shrunk for the web:
+- Room used for reflections: "Lebombo" HDRI. Counter: "Oak Wood Planks" by Dimitrios Savva.
+- Props: "Alarm Clock 01" (Yann Kervran, James Ray Cock), "Ceramic Vase 02" and "Potted Plant 04" (James Ray Cock), "Lemon" and "Wooden Cutting Board" (Kuutti Siitonen), "Wooden Spoon" (Ronnie Barter).
 
 ## Code map
 - `src/data/`: all recipe text (`recipes.js`) and each lab's model (`fizz.js`, `shaker.js`, `eggheat.js`, `butter.js`). Content changes go here.

@@ -1,9 +1,12 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, OrbitControls, PerformanceMonitor, useTexture } from '@react-three/drei';
-import { EffectComposer, Bloom, DepthOfField, HueSaturation, N8AO, SMAA, Vignette } from '@react-three/postprocessing';
+import { PerformanceMonitor } from '@react-three/drei';
+import { EffectComposer, EffectGroup, Bloom, DepthOfField, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
+import { Kitchen, makeEggGeometry, makeEggMaterial } from './Kitchen.jsx';
+import { FilmGrade, LightShafts, SUNBEAM } from './sun.js';
 
 // Quality spike: a pot of boiling water with eggs, on a gas burner.
 // Art direction: stylized realistic, like a Pixar film or a Fortnite trailer.
@@ -13,11 +16,14 @@ import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } 
 const R_IN = 1; // inner radius of the pot
 const BOUNDS = R_IN * 2;
 const FLOOR_Y = 0.1;
-const SURFACE_Y = 0.8;
+const SURFACE_Y = 0.84;
 const POT_H = 0.95;
 const POT_Y = 0.34; // where the pot sits, on the burner grate
-const KEY_DIR = new THREE.Vector3(-3, 5, 2); // where the warm key light comes from
-const HDR = `${import.meta.env.BASE_URL}hdr/lebombo_1k.hdr`; // Poly Haven, CC0
+// Caustics use a steeper light than the real window sun, so the pattern lands
+// on the part of the pot floor you can see.
+const CAUSTIC_LIGHT = new THREE.Vector3(0.2, -1, 0.25).normalize();
+// The burner's state, shared by everything the flames light up.
+const FLAME = { time: { value: 0 }, heat: { value: 0.75 } };
 
 // Soft, chunky speckles in the cream enamel. A pattern under the water is what
 // makes the water's bending of light visible.
@@ -67,12 +73,15 @@ const params = new URLSearchParams(window.location.search);
 const CAPTURE = Number(params.get('capture')) || 0;
 const QUALITY_LEVELS = ['low', 'medium', 'high'];
 const FORCED_QUALITY = QUALITY_LEVELS.includes(params.get('quality')) ? params.get('quality') : null;
+// ?off=ao,shafts,dof,bloom,smaa,shadow,water,props leaves pieces out, to measure what each one costs
+export const OFF = new Set((params.get('off') || '').split(','));
 const DPR = { low: 1, medium: 1.25, high: 2 };
 
 export default function PotSpike() {
   const [heat, setHeat] = useState(() => Math.min(1, Math.max(0, Number(params.get('heat') ?? 0.75))));
   const [quality, setQuality] = useState(FORCED_QUALITY ?? 'high');
   const [sheet, setSheet] = useState(null);
+  const [ready, setReady] = useState(false);
   const heatRef = useRef(heat);
   heatRef.current = heat;
   const fpsRef = useRef(null);
@@ -83,36 +92,29 @@ export default function PotSpike() {
   return (
     <div className="spike">
       <Canvas
-        shadows="soft"
+        shadows={OFF.has('shadow') ? false : 'percentage'}
         dpr={CAPTURE ? 1 : Math.min(DPR[quality], window.devicePixelRatio || 1)}
         frameloop={CAPTURE ? 'never' : 'always'}
-        camera={{ position: [0, 3.5, 4.7], fov: 34 }}
-        gl={{ antialias: false, preserveDrawingBuffer: !!CAPTURE, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
+        camera={{ position: [0, 3.7, 4.6], fov: 42, near: 0.2, far: 40 }}
+        style={{ touchAction: 'none' }}
+        gl={{ antialias: false, preserveDrawingBuffer: !!CAPTURE, toneMappingExposure: 1.12 }}
       >
         {!FORCED_QUALITY && !CAPTURE && (
           <PerformanceMonitor onDecline={() => step(-1)} onIncline={() => step(1)} flipflops={4} onFallback={() => setQuality('low')} />
         )}
         <Suspense fallback={null}>
           <Scene heatRef={heatRef} />
+          <CameraRig onReady={() => setReady(true)} />
           {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
         </Suspense>
-        <OrbitControls
-          target={[0, 0.9, 0]}
-          enablePan={false}
-          enableZoom={false}
-          minPolarAngle={0.5}
-          maxPolarAngle={1.05}
-          rotateSpeed={0.5}
-          autoRotate={!CAPTURE}
-          autoRotateSpeed={0.35}
-        />
-        <Post quality={CAPTURE ? 'high' : quality} />
+        <Post quality={quality} />
       </Canvas>
 
       <div className="spike-ui">
         <label htmlFor="heat">Heat</label>
         <input id="heat" type="range" min="0" max="1" step="0.01" value={heat} onChange={(e) => setHeat(+e.target.value)} />
       </div>
+      <p className={`spike-loading ${ready ? 'is-done' : ''}`}>Warming up the kitchen</p>
       <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
       {sheet && (
         <div className="spike-sheet">
@@ -125,25 +127,66 @@ export default function PotSpike() {
 }
 
 // Effects get dropped one by one on slower devices; the scene itself stays the same.
+// The effects library turns off three.js's own tone mapping, so the film-style
+// color curve has to be added here as an effect, at every quality level.
 function Post({ quality }) {
-  if (quality === 'low') {
-    return (
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={0.85} intensity={0.6} radius={0.6} />
-        <SMAA />
-      </EffectComposer>
-    );
-  }
+  const camera = useThree((s) => s.camera);
+  const shafts = useRef();
+  useEffect(() => {
+    if (shafts.current) shafts.current.mainCamera = camera;
+  });
   return (
     <EffectComposer multisampling={0}>
-      {quality === 'high' && <N8AO aoRadius={0.4} intensity={2.4} distanceFalloff={0.6} />}
-      {quality === 'high' && <DepthOfField target={[0, 1.2, 0]} worldFocusRange={4.5} bokehScale={4} />}
-      <Bloom mipmapBlur luminanceThreshold={0.92} intensity={0.7} radius={0.65} />
-      <HueSaturation saturation={0.12} />
-      <SMAA />
-      <Vignette offset={0.3} darkness={0.6} />
+      {quality === 'high' && !OFF.has('ao') && <N8AO aoRadius={0.45} intensity={2.2} distanceFalloff={0.6} />}
+      {quality !== 'low' && !OFF.has('shafts') && (
+        // In its own group: merged with depth of field, the blur would paint the
+        // picture from before the shafts over the background and hide them.
+        <EffectGroup>
+          <LightShafts ref={shafts} strength={0.085} />
+        </EffectGroup>
+      )}
+      {quality === 'high' && !OFF.has('dof') && <DepthOfField target={[0, 1.1, 0]} worldFocusRange={4} bokehScale={3.5} />}
+      {!OFF.has('bloom') && <Bloom mipmapBlur luminanceThreshold={1.1} luminanceSmoothing={0.4} intensity={0.55} radius={0.7} />}
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <FilmGrade />
+      <Vignette offset={0.28} darkness={0.55} />
+      {!OFF.has('smaa') && <SMAA />}
     </EffectComposer>
   );
+}
+
+// A framed shot that breathes a little and leans toward the pointer, like a
+// game's cooking station. Pulls back on tall screens so the pot still fits.
+const CAM = { x: 0, y: 3.7, z: 4.6, tx: 0, ty: 1.0, tz: -0.15 };
+function CameraRig({ onReady }) {
+  const lean = useRef({ x: 0, y: 0, start: null });
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  useFrame(({ camera, clock, pointer, size }, dt) => {
+    const l = lean.current;
+    if (l.start === null) {
+      l.start = clock.elapsedTime;
+      onReady();
+    }
+    const t = clock.elapsedTime - l.start;
+    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 2.5);
+    if (!CAPTURE && !still) {
+      l.x += (pointer.x - l.x) * k;
+      l.y += (pointer.y - l.y) * k;
+    }
+    const intro = still ? 0 : Math.pow(1 - Math.min(1, t / 2.6), 3); // opening push-in
+    const sway = still ? 0 : 1;
+    const yaw = l.x * 0.3 + Math.sin(t * 0.31) * 0.025 * sway - intro * 0.35;
+    const pitch = -l.y * 0.09 + Math.sin(t * 0.23 + 1) * 0.01 * sway + intro * 0.12;
+    const back = Math.max(1, Math.min(2, 1.0 / (size.width / size.height))) * (1 + intro * 0.35);
+    const dx = CAM.x - CAM.tx;
+    const dy = CAM.y - CAM.ty;
+    const dz = CAM.z - CAM.tz;
+    const r = Math.hypot(dx, dy, dz) * back;
+    const elevation = Math.asin(dy / Math.hypot(dx, dy, dz)) + pitch;
+    camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, CAM.ty + Math.sin(elevation) * r, CAM.tz + Math.cos(yaw) * Math.cos(elevation) * r);
+    camera.lookAt(CAM.tx, CAM.ty, CAM.tz);
+  });
+  return null;
 }
 
 function FpsMeter({ target, quality }) {
@@ -181,23 +224,26 @@ function CaptureDirector({ heatRef, onDone }) {
         if (i % 20 === 0) await yieldToBrowser();
       }
       const shots = [];
-      let cost = 0;
-      let costFrames = 0;
+      const times = [];
+      const ctx3d = gl.getContext();
+      const pixel = new Uint8Array(4);
+      const timedFrame = () => {
+        const start = performance.now();
+        advance((t += dt));
+        ctx3d.readPixels(0, 0, 1, 1, ctx3d.RGBA, ctx3d.UNSIGNED_BYTE, pixel); // wait for the GPU to finish
+        times.push(performance.now() - start);
+      };
+      // Time 60 frames first: a handful of frames right after loading reads far too slow.
+      for (let i = 0; i < 60 && !cancelled; i++) timedFrame();
       for (let f = 0; f < frames && !cancelled; f++) {
         if (ramp) heatRef.current = f / Math.max(1, frames - 1);
-        for (let s = 0; s < every; s++) {
-          const start = performance.now();
-          advance((t += dt));
-          gl.getContext().readPixels(0, 0, 1, 1, gl.getContext().RGBA, gl.getContext().UNSIGNED_BYTE, new Uint8Array(4)); // wait for the GPU to finish
-          cost += performance.now() - start;
-          costFrames++;
-        }
+        for (let s = 0; s < every; s++) timedFrame();
         shots.push({ url: gl.domElement.toDataURL('image/jpeg', 0.9), t, heat: heatRef.current });
         await yieldToBrowser();
       }
       if (cancelled) return;
       const cols = Number(params.get('cols')) || 4;
-      const cw = 480;
+      const cw = Math.min(size.width, Math.round(1600 / cols)); // full size when showing one frame
       const ch = Math.round((cw * size.height) / size.width);
       const rows = Math.ceil(shots.length / cols);
       const canvas = document.createElement('canvas');
@@ -217,7 +263,7 @@ function CaptureDirector({ heatRef, onDone }) {
         ctx.font = '13px sans-serif';
         ctx.fillText(`${i + 1}  t=${shots[i].t.toFixed(2)}s  heat ${shots[i].heat.toFixed(2)}`, x + 6, y + 15);
       }
-      const ms = cost / costFrames;
+      const ms = times.sort((a, b) => a - b)[times.length >> 1]; // median
       const note = `${shots.length} frames, ${every} sim steps apart · render cost ${ms.toFixed(1)} ms/frame (about ${Math.min(999, Math.round(1000 / ms))} fps on this machine, ${size.width}×${size.height})`;
       window.__capture = { note, ms, frames: shots.map((s) => s.url) };
       onDone({ url: canvas.toDataURL('image/jpeg', 0.88), note });
@@ -232,58 +278,13 @@ function CaptureDirector({ heatRef, onDone }) {
 function Scene({ heatRef }) {
   return (
     <>
-      <Environment files={HDR} background backgroundBlurriness={0.22} backgroundIntensity={0.85} environmentIntensity={0.5} />
-      {/* warm key, cool rim, soft sky/ground fill: the classic animated-film setup */}
-      <directionalLight
-        position={KEY_DIR.toArray()}
-        color="#ffcf9e"
-        intensity={2.6}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.02}
-        shadow-camera-left={-3.5}
-        shadow-camera-right={3.5}
-        shadow-camera-top={3.5}
-        shadow-camera-bottom={-3.5}
-      />
-      <directionalLight position={[3.5, 3, -4]} color="#8fb9ff" intensity={1.8} />
-      <hemisphereLight args={['#a9cbff', '#6e4a2c', 0.35]} />
-
-      <Counter />
+      <Kitchen />
       <Burner heatRef={heatRef} />
       <group position={[0, POT_Y, 0]}>
         <Pot />
         <Boil heatRef={heatRef} />
         <SteamPuffs heatRef={heatRef} />
       </group>
-    </>
-  );
-}
-
-// --- butcher-block counter: Poly Haven "Oak Wood Planks" (CC0, Dimitrios Savva) ---
-const TEX = `${import.meta.env.BASE_URL}tex/`;
-function Counter() {
-  const [map, normalMap, roughnessMap] = useTexture([
-    `${TEX}oak_wood_planks_diff_1k.jpg`,
-    `${TEX}oak_wood_planks_nor_gl_1k.jpg`,
-    `${TEX}oak_wood_planks_rough_1k.jpg`,
-  ]);
-  useMemo(() => {
-    map.colorSpace = THREE.SRGBColorSpace;
-    for (const t of [map, normalMap, roughnessMap]) {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(3.4, 2); // about 3 m of counter per tile repeat, so the planks are a believable size
-      t.anisotropy = 8;
-    }
-  }, [map, normalMap, roughnessMap]);
-  return (
-    <>
-      <mesh position={[0, -0.3, 0]} receiveShadow>
-        <boxGeometry args={[10, 0.6, 6]} />
-        <meshStandardMaterial map={map} normalMap={normalMap} roughnessMap={roughnessMap} color="#ffe2c4" normalScale={[0.6, 0.6]} />
-      </mesh>
-      <ContactShadows position={[0, 0.003, 0]} opacity={0.55} scale={7} blur={2.2} far={1.2} />
     </>
   );
 }
@@ -344,7 +345,7 @@ function Burner({ heatRef }) {
 
 function makeFlameMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, heat: { value: 0.75 } },
+    uniforms: FLAME,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -391,7 +392,7 @@ function makeGlowMaterial(flameMat) {
         float r = length(vUv - 0.5) * 2.0;
         float ring = exp(-pow((r - 0.55) / 0.2, 2.0));
         float flicker = 0.9 + 0.1 * sin(time * 17.0);
-        gl_FragColor = vec4(vec3(0.3, 0.5, 1.0) * ring * heat * 0.3 * flicker, 1.0);
+        gl_FragColor = vec4(vec3(0.3, 0.5, 1.0) * ring * heat * 0.16 * flicker, 1.0);
       }`,
   });
 }
@@ -439,11 +440,13 @@ function PotMaterial() {
   const material = useMemo(() => {
     const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 });
     m.onBeforeCompile = (shader) => {
+      shader.uniforms.flameHeat = FLAME.heat;
+      shader.uniforms.flameTime = FLAME.time;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\n' + ENAMEL_SPECK + NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nuniform float flameHeat;\nuniform float flameTime;\n' + ENAMEL_SPECK + NOISE)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -461,6 +464,19 @@ function PotMaterial() {
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
            roughnessFactor *= 0.8 + 0.45 * vnoise3(vLocal * 5.0);`
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `// blue firelight washing up the bottom of the pot, flickering
+           float lick = vnoise3(vec3(atan(vLocal.z, vLocal.x) * 4.0, flameTime * 5.0, 0.0));
+           float wash = smoothstep(0.05 + 0.22 * flameHeat * (0.5 + lick), 0.0, vLocal.y);
+           if (outside) outgoingLight += vec3(0.06, 0.24, 1.0) * wash * flameHeat * 0.55;
+           else {
+             // light bouncing around inside the white enamel, turning aqua with depth under water
+             float depth = clamp((${SURFACE_Y.toFixed(3)} - vLocal.y) / 0.74, 0.0, 1.0);
+             outgoingLight += diffuseColor.rgb * mix(vec3(0.3, 0.27, 0.22), vec3(0.16, 0.34, 0.36), depth);
+           }
+           #include <opaque_fragment>`
         );
     };
     return m;
@@ -477,10 +493,11 @@ const FOAM = 90;
 function Boil({ heatRef }) {
   const { gl } = useThree();
   const sim = useMemo(() => createWaterSim(gl), [gl]);
-  const caustics = useMemo(() => createCaustics(gl, { bounds: BOUNDS, surfaceY: SURFACE_Y, floorY: FLOOR_Y, light: KEY_DIR.clone().negate().normalize() }), [gl]);
+  const caustics = useMemo(() => createCaustics(gl, { bounds: BOUNDS, surfaceY: SURFACE_Y, floorY: FLOOR_Y, light: CAUSTIC_LIGHT }), [gl]);
   const waterMat = useMemo(() => {
     const m = makeWaterMaterial(BOUNDS);
     m.color.set('#f1fbfb'); // almost clear: a strong tint dyed the eggs green
+    m.envMapIntensity = 0.45; // the window is bright; full strength turns the surface milky
     m.depthWrite = false; // lets the see-through bubbles underneath draw on top
     return m;
   }, []);
@@ -654,18 +671,7 @@ function Boil({ heatRef }) {
   });
 
   const eggMat = useMemo(() => makeEggMaterial(), []);
-  const eggGeo = useMemo(() => {
-    const pts = [];
-    for (let k = 0; k <= 40; k++) {
-      const v = k / 40;
-      const y = -Math.cos(v * Math.PI);
-      const r = Math.sin(v * Math.PI) * (1 - 0.14 * y) * 0.76;
-      pts.push(new THREE.Vector2(r, y));
-    }
-    const g = new THREE.LatheGeometry(pts, 64);
-    g.scale(0.32, 0.32, 0.32);
-    return g;
-  }, []);
+  const eggGeo = useMemo(() => makeEggGeometry(), []);
 
   return (
     <group>
@@ -687,7 +693,7 @@ function Boil({ heatRef }) {
         <BubbleMaterial />
       </instancedMesh>
 
-      <mesh position={[0, SURFACE_Y, 0]} rotation-x={-Math.PI / 2} material={waterMat} onPointerMove={poke}>
+      <mesh position={[0, SURFACE_Y, 0]} rotation-x={-Math.PI / 2} material={waterMat} onPointerMove={poke} visible={!OFF.has('water')}>
         <planeGeometry args={[BOUNDS, BOUNDS, 127, 127]} />
       </mesh>
 
@@ -745,28 +751,6 @@ function BubbleMaterial() {
   return <primitive object={m} attach="material" />;
 }
 
-// Eggshell: warm white, with light glowing softly through the thin edges the way
-// it does through a real shell (a cheap stand-in for subsurface scattering).
-function makeEggMaterial() {
-  const m = new THREE.MeshPhysicalMaterial({ color: '#fbf1e4', roughness: 0.5, sheen: 0.35, sheenColor: '#fff3e2' });
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + NOISE)
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>
-         roughnessFactor *= 0.85 + 0.3 * vnoise3(vViewPosition * 40.0);`
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `float edge = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
-         outgoingLight += vec3(1.0, 0.62, 0.38) * edge * 0.22 + diffuseColor.rgb * vec3(0.06, 0.03, 0.01);
-         #include <opaque_fragment>`
-      );
-  };
-  return m;
-}
-
 // Adds gentle, noisy variation to how shiny a surface is.
 function withShineVariation(material, scale, amount) {
   material.onBeforeCompile = (shader) => {
@@ -784,7 +768,7 @@ function withShineVariation(material, scale, amount) {
 }
 
 // --- steam: puffy, lit clouds that billow up and fade, like animated-film steam ---
-const MAX_PUFFS = 70;
+const MAX_PUFFS = 130;
 
 function SteamPuffs({ heatRef }) {
   const mesh = useRef();
@@ -803,14 +787,14 @@ function SteamPuffs({ heatRef }) {
     dt = Math.min(dt, 1 / 30);
     level.current = THREE.MathUtils.lerp(level.current, heatRef.current, 0.03);
     const amount = THREE.MathUtils.smoothstep(level.current, 0.2, 0.9);
-    const rate = 4 + amount * 20;
+    const rate = 10 + amount * 30;
     let spawn = Math.floor(rate * dt) + (Math.random() < (rate * dt) % 1 ? 1 : 0);
     while (spawn-- > 0) {
       const p = puffs.find((o) => !o.alive);
       if (!p) break;
       const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * 0.7;
-      Object.assign(p, { alive: true, x: Math.cos(a) * r, y: SURFACE_Y + 0.05, z: Math.sin(a) * r, age: 0, life: 2.6 + Math.random() * 1.6, size: 0.22 + Math.random() * 0.18, seed: Math.random() * 10 });
+      const r = Math.sqrt(Math.random()) * 0.72;
+      Object.assign(p, { alive: true, x: Math.cos(a) * r, y: SURFACE_Y - 0.05, z: Math.sin(a) * r, age: 0, life: 2.6 + Math.random() * 1.6, size: 0.5 + Math.random() * 0.3, seed: Math.random() * 10 });
     }
     const t = clock.elapsedTime;
     let n = 0;
@@ -822,14 +806,16 @@ function SteamPuffs({ heatRef }) {
         p.alive = false;
         continue;
       }
-      p.y += dt * (0.45 + 0.25 * k);
-      p.x += Math.sin(t * 0.8 + p.seed) * dt * 0.12 + dt * 0.05;
-      p.z += Math.cos(t * 0.7 + p.seed) * dt * 0.08;
+      p.y += dt * (0.5 + 0.3 * k);
+      // drawn toward the middle as it leaves the pot, then wandering as one plume
+      const pull = Math.max(0, 1 - k * 2.2) * 0.45;
+      p.x += dt * (-p.x * pull + (Math.sin(t * 0.5 + p.y * 1.7) * 0.22 + 0.06) * Math.min(1, k * 2));
+      p.z += dt * (-p.z * pull + Math.cos(t * 0.4 + p.y * 1.3) * 0.1);
       tmp.position.set(p.x, p.y, p.z);
-      tmp.scale.set(p.size * (0.4 + k * 1.6), p.size * (0.4 + k * 1.6) * (1.9 - amount * 0.7), 1);
+      tmp.scale.set(p.size * (0.8 + k * 1.5), p.size * (0.9 + k * 1.7) * 1.25, 1);
       tmp.updateMatrix();
       mesh.current.setMatrixAt(n, tmp.matrix);
-      alpha.array[n] = Math.sin(Math.min(1, k * 4) * Math.PI * 0.5) * (1 - k) * (0.18 + amount * 0.6);
+      alpha.array[n] = Math.sin(Math.min(1, k * 5) * Math.PI * 0.5) * Math.pow(1 - k, 1.4) * (0.24 + amount * 0.42);
       n++;
     }
     mesh.current.count = n;
@@ -845,7 +831,7 @@ function SteamPuffs({ heatRef }) {
 
 function makePuffMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, keyDir: { value: KEY_DIR.clone().normalize() } },
+    uniforms: { time: { value: 0 } },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
@@ -853,23 +839,23 @@ function makePuffMaterial() {
       varying vec2 vUv;
       varying float vAlpha;
       varying float vSeed;
-      varying vec3 vRight;
-      varying vec3 vUp;
+      varying vec3 vWorld;
       void main() {
         vUv = uv;
         vAlpha = aAlpha;
         vSeed = float(gl_InstanceID) * 1.73;
         vec3 center = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vec2 scale = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
-        vRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-        vUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 vRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 vUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 world = center + vRight * position.x * scale.x + vUp * position.y * scale.y;
+        vWorld = world;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 keyDir;
       uniform float time;
+      ${SUNBEAM}
       varying vec2 vUv;
       varying float vAlpha;
       varying float vSeed;
@@ -880,19 +866,22 @@ function makePuffMaterial() {
         return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y);
       }
       float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.1; a *= 0.5; } return v; }
-      varying vec3 vRight;
-      varying vec3 vUp;
+      varying vec3 vWorld;
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
         float r2 = dot(p, p);
         if (r2 > 1.0) discard;
-        // shade it like a soft ball lit by the warm key light
-        vec3 n = normalize(vRight * p.x + vUp * p.y + cross(vRight, vUp) * sqrt(1.0 - r2));
-        float lit = dot(n, keyDir) * 0.5 + 0.5;
-        vec3 col = mix(vec3(0.62, 0.7, 0.82), vec3(1.0, 0.96, 0.9), lit);
-        // break the round edge up into billowy cloud
-        float cloud = fbm(p * 1.8 + vec2(vSeed, vSeed * 0.7) + vec2(0.0, -time * 0.25));
-        float a = vAlpha * smoothstep(1.0, 0.1, r2) * smoothstep(0.38, 0.78, cloud + (1.0 - r2) * 0.3);
+        // soft room light, plus window light scattering through from behind:
+        // steam only glows where it crosses the sunbeam
+        vec3 ray = normalize(vWorld - cameraPosition);
+        vec3 room = mix(vec3(0.3, 0.36, 0.4), vec3(0.5, 0.52, 0.5), p.y * 0.5 + 0.5);
+        vec3 col = room + SUN_COLOR * sunbeam(vWorld) * forwardScatter(ray) * 0.75;
+        // Every puff samples the same cloud pattern in room space, so overlapping
+        // puffs merge into one curling plume instead of reading as separate balls.
+        vec2 q = vWorld.xy * vec2(2.3, 1.15) + vec2(vWorld.z * 0.9, -time * 0.85);
+        q += (vec2(fbm(q * 0.9 + 4.0), fbm(q * 0.9 + 11.0 - time * 0.15)) - 0.5) * 1.5;
+        float cloud = smoothstep(0.36, 0.72, fbm(q));
+        float a = vAlpha * exp(-r2 * 3.2) * (1.0 - smoothstep(0.7, 1.0, r2)) * cloud;
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
