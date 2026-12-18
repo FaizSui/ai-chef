@@ -150,7 +150,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     });
   }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const home = (e) => homes(size.width / size.height)[e.i];
+  const home = (e) => {
+    const [x, z] = homes(size.width / size.height)[e.i];
+    return [x, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
+  };
   const fresh = (e) => Object.assign(e, { egg: createEgg('large'), time: 0, result: null, pop: 1 });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
@@ -184,10 +187,9 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       if (!e) return;
       gl.domElement.style.cursor = '';
       // Go by where the player let go: after a quick flick the egg is still catching up.
-      const aim = holdPoint(pointer);
-      const overPot = Math.abs(aim.x) < 1.15 && aim.y >= CLEAR - 0.01;
-      if (!overPot) goHome(e);
-      else if (Math.abs(e.pos.x) < 0.9 && e.pos.y > CLEAR - 0.5) {
+      holdPoint(pointer);
+      if (!v.overPot) goHome(e);
+      else if (Math.hypot(e.pos.x, e.pos.z) < 0.85 && e.pos.y > CLEAR - 0.5) {
         e.state = 'falling';
         e.vel.set(e.vel.x * 0.15, Math.min(0, e.vel.y * 0.2), 0);
       } else fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
@@ -216,11 +218,20 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
   const holdPoint = (pointer) => {
     v.ray.setFromCamera(pointer, camera);
     const { origin, direction } = v.ray.ray;
+    if (direction.y < -0.75) {
+      // Looking down: slide it across the page, rising as it nears the pot.
+      v.p.copy(origin).addScaledVector(direction, (1.3 - origin.y) / direction.y);
+      const r = Math.hypot(v.p.x, v.p.z);
+      v.overPot = r < 1.12;
+      v.p.y = THREE.MathUtils.lerp(CLEAR, 0.7, THREE.MathUtils.smoothstep(r, 1.3, 2.0));
+      return v.p;
+    }
     const onPlane = (z) => v.p.copy(origin).addScaledVector(direction, (z - origin.z) / direction.z);
     onPlane(0.3);
     if (v.p.y < 0.55) onPlane(Math.abs(v.p.x) < 1.5 ? 2.0 : 0.9); // in front of the pot
     const overPot = Math.abs(v.p.x) < 1.5 && v.p.z < 1;
     v.p.y = Math.min(3.1, Math.max(v.p.y, overPot ? CLEAR : 0.4));
+    v.overPot = Math.abs(v.p.x) < 1.15 && overPot;
     return v.p;
   };
 
@@ -314,13 +325,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       g.scale.setScalar(spring);
       if (open) {
         // two halves side by side, cut faces up toward you
-        v.q.setFromEuler(v.e.set(-0.72, 0, 0));
+        v.q.setFromEuler(v.e.set(-0.72 - 0.5 * game.above, 0, 0));
         g.position.y = 0.22;
         cuts.current[e.i].position.set(-0.26, 0, 0);
         others.current[e.i].position.set(0.26, 0, 0);
       } else if (sliced) {
         // long axis across the view, cut face toward the camera
-        v.z.copy(camera.position).sub(pos).multiply(v.p.set(1, 0.7, 1)).normalize();
+        v.z.copy(camera.position).sub(pos).multiply(v.p.set(1, 0.7 + 0.3 * game.above, 1)).normalize();
         v.y.set(0, 1, 0).cross(v.z).normalize();
         v.x.crossVectors(v.y, v.z);
         v.q.setFromRotationMatrix(v.m.makeBasis(v.x, v.y, v.z));
@@ -348,7 +359,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           v.p.copy(pos);
           v.p.y = e.state === 'water' ? (inside ? pos.y + (e.i === 2 ? 0.6 : 0.3) : WATER_TOP + 0.1) : pos.y + 0.5;
           v.p.project(camera);
-          tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height).toFixed(1)}px)`;
+          tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           tag.firstChild.textContent = e.state === 'cooling' ? 'Cooling' : formatClock(e.time);
           tag.lastChild.textContent = inside && e.state === 'water' ? `${Math.round(e.egg.T[0])}°F inside` : '';
         }

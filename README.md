@@ -45,6 +45,7 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `&timed=1500` checks that many frames for speed and for rendering failures (solid black frames).
 - `&off=bloom,shadow,water` leaves out the listed pieces, to measure what each one costs.
 
+- `&above=1` starts looking down into the pot.
 - `&look=1&eggs=2&cook=240` starts inside the glass pot with 2 eggs that have already cooked 240 seconds.
 
 **How it plays:** drag an egg into the water (or use the button), press "Look inside" to see heat move through it, and lift it out to see how it cooked. `Eggs.jsx` is the gameplay, `GlassPot.jsx` the glass view, `water.js` the water. The way objects push water aside is adapted from [threejs-water](https://github.com/jeantimex/threejs-water) (MIT, © 2011 Evan Wallace, © 2026 Yong Su).

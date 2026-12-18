@@ -5,7 +5,7 @@ import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { createWaterSim, createCaustics, makeWaterMaterial, makeFloorMaterial } from './water.js';
 import { BOUNDS, FLOOR_Y, POT_H, POT_Y, R_IN, SURFACE_Y, createGame } from './dims.js';
 import { Eggs, EGG_COUNT, HEAT_STOPS } from './Eggs.jsx';
-import { CUT, GlassPot, useLookInside } from './GlassPot.jsx';
+import { CUT, GlassPot, useViews } from './GlassPot.jsx';
 import { PageComposite, PageShadow, StudioLights } from './pageStage.jsx';
 import { formatClock } from '../data/eggheat.js';
 
@@ -67,6 +67,7 @@ const RED_LINEAR = new THREE.Color(POT_RED).toArray().map((v) => v.toFixed(4)).j
 //   &every=4                   simulation frames between captured frames (60 per second)
 //   &warmup=240                frames to run before capturing; &ramp=1 sweeps the heat 0 → 1
 //   ?look=1&eggs=2&cook=240    start inside the glass pot with 2 eggs that have cooked 240 seconds
+//   ?above=1                   start looking down into the pot
 //   &timed=60                  frames to time, and to check for rendering failures
 //   ?still=1                   run the warm-up, then freeze, to see one frame on the real page
 const params = new URLSearchParams(window.location.search);
@@ -104,9 +105,11 @@ export default function PotSpike() {
   const game = useMemo(() => {
     const g = createGame();
     if (params.get('look') === '1') g.look = g.lookTarget = 1;
+    if (params.get('above') === '1') g.above = g.aboveTarget = 1;
     return g;
   }, []);
   const [inside, setInside] = useState(game.lookTarget === 1);
+  const [above, setAbove] = useState(game.aboveTarget === 1);
   const [inWater, setInWater] = useState(START.eggs);
   const [note, setNote] = useState(START.eggs ? NOTES.cooking : NOTES.start);
 
@@ -118,6 +121,10 @@ export default function PotSpike() {
   const toggleInside = () => {
     game.lookTarget = inside ? 0 : 1;
     setInside(!inside);
+  };
+  const toggleAbove = () => {
+    game.aboveTarget = above ? 0 : 1;
+    setAbove(!above);
   };
 
   const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Gentle simmer' : heat < 0.8 ? 'Boiling' : 'Rolling boil';
@@ -181,6 +188,9 @@ export default function PotSpike() {
         <button type="button" className="sim-button" aria-pressed={inside} onClick={toggleInside}>
           {inside ? 'Close it up' : 'Look inside'}
         </button>
+        <button type="button" className="sim-button" aria-pressed={above} onClick={toggleAbove}>
+          {above ? 'From the side' : 'From above'}
+        </button>
         {inside && (
           <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
             <span>40°F</span>
@@ -238,13 +248,16 @@ function CameraRig({ game, onReady }) {
     const dy = CAM.y - CAM.ty;
     const dz = CAM.z - CAM.tz;
     // looking inside drops the view low enough to see through the side of the glass
-    const look = THREE.MathUtils.smoothstep(game.look, 0, 1);
+    const above = THREE.MathUtils.smoothstep(game.above, 0, 1);
+    const look = THREE.MathUtils.smoothstep(game.look, 0, 1) * (1 - above);
     const tall = size.width / size.height < 1.1;
-    const r = Math.hypot(dx, dy, dz) * back;
-    const elevation = Math.asin(dy / Math.hypot(dx, dy, dz)) * (1 - 0.6 * look) + pitch;
+    const r = Math.hypot(dx, dy, dz) * back * (1 + (tall ? 0.04 : 0.16) * above);
+    const side = Math.asin(dy / Math.hypot(dx, dy, dz)) * (1 - 0.6 * look);
+    const elevation = THREE.MathUtils.lerp(side, 1.24, above) + pitch; // 1.24 rad is about 71°
     const ty = (tall ? 0.62 : CAM.ty) - 0.06 * look;
-    camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, ty + Math.sin(elevation) * r, CAM.tz + Math.cos(yaw) * Math.cos(elevation) * r);
-    camera.lookAt(CAM.tx, ty, CAM.tz);
+    const tz = CAM.tz + (tall ? -0.02 : -0.2) * above; // keeps the pot clear of the headline
+    camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, ty + Math.sin(elevation) * r, tz + Math.cos(yaw) * Math.cos(elevation) * r);
+    camera.lookAt(CAM.tx, ty, tz);
   });
   return null;
 }
@@ -387,7 +400,7 @@ function CaptureDirector({ heatRef, onDone }) {
 }
 
 function Scene({ heatRef, game, tags, onEgg, waterRef }) {
-  useLookInside(game);
+  useViews(game);
   // The water warms and cools toward what the burner can hold, and never goes
   // past 212°F, where it boils. How hard it bubbles follows from both.
   useFrame((_, dt) => {
@@ -411,7 +424,7 @@ function Scene({ heatRef, game, tags, onEgg, waterRef }) {
         <Pot />
         <GlassPot game={game} />
         <Boil heatRef={game.boil} game={game} />
-        <SteamPuffs heatRef={game.boil} />
+        <SteamPuffs heatRef={game.boil} game={game} />
       </group>
     </>
   );
@@ -908,7 +921,7 @@ function withShineVariation(material, scale, amount) {
 // --- steam: puffy, lit clouds that billow up and fade, like animated-film steam ---
 const MAX_PUFFS = 130;
 
-function SteamPuffs({ heatRef }) {
+function SteamPuffs({ heatRef, game }) {
   const mesh = useRef();
   const alpha = useMemo(() => new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUFFS), 1), []);
   const puffs = useMemo(() => Array.from({ length: MAX_PUFFS }, () => ({ alive: false })), []);
@@ -953,7 +966,7 @@ function SteamPuffs({ heatRef }) {
       tmp.scale.set(p.size * (0.8 + k * 1.5), p.size * (0.9 + k * 1.7) * 1.25, 1);
       tmp.updateMatrix();
       mesh.current.setMatrixAt(n, tmp.matrix);
-      alpha.array[n] = Math.sin(Math.min(1, k * 5) * Math.PI * 0.5) * Math.pow(1 - k, 1.4) * (0.24 + amount * 0.42);
+      alpha.array[n] = Math.sin(Math.min(1, k * 5) * Math.PI * 0.5) * Math.pow(1 - k, 1.4) * (0.24 + amount * 0.42) * (1 - 0.68 * game.above); // from above, full steam would hide the water
       n++;
     }
     mesh.current.count = n;

@@ -11,6 +11,8 @@ export function createGame() {
   return {
     look: 0, // 0 = red pot, 1 = glass pot with eggs cut open (eased)
     lookTarget: 0,
+    above: 0, // 1 = camera looking down into the pot (eased)
+    aboveTarget: 0,
     waterF: 212,
     boil: { current: 0 }, // how hard the water is boiling, 0 to 1
     eggs: [],

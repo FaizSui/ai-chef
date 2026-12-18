@@ -9,11 +9,12 @@ import { FLOOR_Y, POT_H, R_IN, SURFACE_Y } from './dims.js';
 export const CUT = { value: POT_H + 0.1 }; // enamel above this height is hidden
 const CUT_LOW = 0.13; // the base stays solid
 
-/** Moves game.look toward its target and the enamel line with it. */
-export function useLookInside(game) {
+/** Eases the two views toward their targets, and the enamel line with them. */
+export function useViews(game) {
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05) / 0.9;
     game.look += THREE.MathUtils.clamp(game.lookTarget - game.look, -step, step);
+    game.above += THREE.MathUtils.clamp(game.aboveTarget - game.above, -step, step);
     const k = THREE.MathUtils.smoothstep(game.look, 0, 1);
     CUT.value = THREE.MathUtils.lerp(POT_H + 0.1, CUT_LOW, k);
   });
