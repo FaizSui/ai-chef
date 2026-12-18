@@ -77,6 +77,7 @@ export function Probe({ game, label }) {
     el.classList.toggle('is-shown', on);
     if (!on) return;
     const [what, temp] = read(pointer, camera);
+    el.classList.toggle('is-left', pointer.x > 0.1); // keep the label off the monitor
     el.style.transform = `translate(${game.pointer.x}px, ${game.pointer.y}px)`;
     el.querySelector('b').textContent = temp === Infinity ? 'Over 2,000°F' : `${Math.round(temp)}°F`;
     el.querySelector('span').textContent = what;

@@ -83,10 +83,10 @@ export function StudioLights() {
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-radius={9}
-        shadow-camera-left={-3.4}
-        shadow-camera-right={3.4}
-        shadow-camera-top={3.4}
-        shadow-camera-bottom={-3.4}
+        shadow-camera-left={-5.4}
+        shadow-camera-right={5.4}
+        shadow-camera-top={5.4}
+        shadow-camera-bottom={-5.4}
         shadow-camera-near={1}
         shadow-camera-far={16}
       />

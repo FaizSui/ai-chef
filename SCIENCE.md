@@ -112,13 +112,16 @@ Every science claim on the site, with how sure we are. Every item that was marke
 | Heat moves from the shell inward; the colors inside the egg show the temperature of each layer. | OK | Uses the Egg Heat Lab's conduction model (`src/data/eggheat.js`). The color scale runs from 40°F (fridge) to 212°F. |
 | Water never gets hotter than 212°F, however high the burner is. | OK | At sea level. The readout stops there. |
 | Lower heat holds the water below boiling (about 155 to 210°F). | Illustrative | Real simmering water is about 185 to 205°F. The exact link between the slider and the temperature is made up, and it warms and cools faster than real life. |
-| Time in the water runs 40 times faster than real life. | Illustrative | Shown as egg time (6:40 is about 10 real seconds). |
+| Egg time runs about 6 to 36 times faster than real life, and pauses while the camera moves and while you read step 4. | Illustrative | It slows near the moment to take the egg out, so there is time to react. The big clock always shows egg time. |
 | Thermal view: water, steam and everything inside the egg show modeled temperatures. | OK | Egg layers come from the conduction model; water from the burner model above. |
 | Thermal view: the pot's rim, handles, base and the burner. | Illustrative | Believable values (handles about 100°F, burner up to about 430°F), not calculated. |
 | The probe says the gas flame is "Over 2,000°F." | OK | Natural gas burns in air at up to about 3,500°F; the parts of a stove flame you see are well above 2,000°F. |
 | The white and the yolk both turn firm near the same line on the graph (159°F). | OK, simplified | Uses the Egg Heat Lab's cutoffs: 160°F for the white next to the yolk, 158°F for a firm yolk. Real proteins set over a range. |
 | Bubble sounds: smaller bubbles ring higher, and pitch rises near the surface. | OK | Minnaert resonance, about 3 m/s divided by the bubble's radius. Not explained on the page yet. |
-| A lifted egg is cooled as if in ice water before it opens. | OK, simplified | Same 90-second ice bath as the Egg Heat Lab, so a little carryover cooking happens. The animation only says "Cooling." |
+| A lifted egg cools in ice water before it opens. | OK, simplified | Same 90-second ice bath as the Egg Heat Lab, shown in about 4 seconds. |
+| Take the egg out at 132°F for medium, 160°F for hard, or under 125°F for soft (middle of the yolk). | OK, from the model | These are lower than the setting temperatures on purpose for soft and medium: in the model the middle keeps warming after the egg leaves the pot, even in ice water. They are targets for this simulation, not food-safety advice. |
+| It's safe to eat an egg with a green ring. | OK | Ferrous sulfide on the yolk is harmless. |
+| **To check with Dr. Alipour:** the lesson makes a runny yolk first. | Flag | US food-safety advice is to cook eggs until white and yolk are firm. Starting with "Hard" is a one-word change in `PotSpike.jsx`. |
 
 ## Sources
 1. Egg white protein denaturation temperatures (review table): https://pmc.ncbi.nlm.nih.gov/articles/PMC4452139/table/Tab1

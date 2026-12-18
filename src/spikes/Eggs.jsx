@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { FLOOR_Y, POT_H, POT_Y, SURFACE_Y } from './dims.js';
+import { BOWL, FLOOR_Y, PLATE, POT_H, POT_Y, SURFACE_Y } from './dims.js';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
 import { HEAT_STOPS, THERMAL, withThermal } from './thermal.js';
 import { createEgg, heat, judge, ringCount, formatClock, YOLK_FRACTION, ICE_F, ICE_SECONDS, LAB_SPEED } from '../data/eggheat.js';
@@ -16,14 +16,16 @@ const LIE = 0.76 * SCALE; // center height when lying on its side
 const WATER_TOP = POT_Y + SURFACE_Y;
 const WATER_BED = POT_Y + FLOOR_Y + LIE - 0.008;
 const CLEAR = POT_Y + POT_H + 0.42; // how high a held egg floats over the pot
-const COOKED_ENOUGH = 15; // seconds in the water before lifting it out counts
+const IN_BOWL = [BOWL[0], 0.52, BOWL[2]];
+const ON_PLATE = [PLATE[0], 0.3, PLATE[2]];
+const ICE_TIME = 4.2; // real seconds for the 90-second ice bath
 export const EGG_COUNT = 3;
 
 const homes = (aspect) =>
   aspect >= 1.1
-    ? [[-2.6, -0.65], [-1.88, 0.12], [-2.15, 1.15]]
+    ? [[-2.15, 1.15], [-1.88, 0.12], [-2.6, -0.65]]
     : [[-0.82, 1.84], [0, 2.02], [0.82, 1.84]];
-const SPOTS = [[-0.42, 0.22], [0.42, 0.08], [0.02, -0.46]]; // where eggs settle in the pot
+const SPOTS = [[0, 0.2], [0, 0.2], [0, 0.2]]; // where eggs settle in the pot
 
 // --- the cut face: colored by how hot or how cooked each ring of the egg is ---
 function makeSectionMaterial() {
@@ -178,17 +180,33 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     fly(e, 'returning', [x, LIE, z]);
   };
 
+  const idle = () => game.eggs.every((o) => o.state === 'home' || o.state === 'open');
+
   useEffect(() => {
     game.toss = () => {
-      const e = game.eggs.find((o) => o.state === 'home') || game.eggs.find((o) => o.state === 'open');
-      if (!e) return;
-      if (e.state === 'open') fresh(e);
+      if (!idle()) return;
+      const e = game.eggs[0];
       fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
     };
     game.lift = () => {
-      const e = game.eggs.filter((o) => o.state === 'water').sort((a, b) => b.time - a.time)[0];
-      if (!e) return;
-      goHome(e);
+      const e = game.eggs[game.focus];
+      if (e?.state !== 'water') return;
+      game.splash(e.pos.x, e.pos.z, 0.35);
+      fly(e, 'toBowl', IN_BOWL);
+    };
+    game.open = () => {
+      const e = game.eggs[game.focus];
+      if (e?.state === 'ready') fly(e, 'toPlate', ON_PLATE);
+    };
+    game.reset = () => {
+      game.focus = -1;
+      for (const e of game.eggs) {
+        fresh(e);
+        e.path = null;
+        e.state = 'home';
+        const [x, z] = home(e);
+        e.pos.set(x, LIE, z);
+      }
     };
     const release = () => {
       const e = game.eggs.find((o) => o.state === 'held');
@@ -196,7 +214,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       gl.domElement.style.cursor = '';
       // Go by where the player let go: after a quick flick the egg is still catching up.
       holdPoint(pointer);
-      if (!v.overPot) goHome(e);
+      if (!v.overPot) {
+        if (e.time > 0) fly(e, 'toBowl', IN_BOWL);
+        else goHome(e);
+      }
       else if (Math.hypot(e.pos.x, e.pos.z) < 0.85 && e.pos.y > CLEAR - 0.5) {
         e.state = 'falling';
         e.vel.set(e.vel.x * 0.15, Math.min(0, e.vel.y * 0.2), 0);
@@ -212,11 +233,17 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
 
   const grab = (i) => (ev) => {
     const e = game.eggs[i];
-    if (!['home', 'open', 'water'].includes(e.state)) return;
+    if (game.step === 'open' && e.state === 'ready') {
+      ev.stopPropagation();
+      game.audio?.press();
+      game.open();
+      return;
+    }
+    const allowed = (game.step === 'egg' && e.state === 'home' && idle()) || (game.step === 'lift' && e.state === 'water');
+    if (!allowed || game.moving) return;
     ev.stopPropagation();
     gl.domElement.setPointerCapture?.(ev.pointerId);
     gl.domElement.style.cursor = 'grabbing';
-    if (e.state === 'open') fresh(e);
     if (e.state === 'water') game.splash(e.pos.x, e.pos.z, 0.35);
     game.audio?.press();
     e.state = 'held';
@@ -286,11 +313,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           pos.y = bed;
           vel.y = 0;
         }
-        heat(e.egg, dt * LAB_SPEED, game.waterF);
-        e.time += dt * LAB_SPEED;
-        if (!e.log.length || e.time - e.log[e.log.length - 1][0] > 6) e.log.push([e.time, e.egg.T[YOLK_EDGE + 1], e.egg.T[0]]);
+        const passed = dt * LAB_SPEED * game.rate;
+        if (passed > 0) heat(e.egg, passed, game.waterF);
+        e.time += passed;
+        if (passed > 0 && (!e.log.length || e.time - e.log[e.log.length - 1][0] > 4)) e.log.push([e.time, e.egg.T[YOLK_EDGE + 1], e.egg.T[0]]);
       } else if (e.path) {
-        e.u = Math.min(1, e.u + dt / (e.state === 'tossed' ? 0.75 : 0.95));
+        e.u = Math.min(1, e.u + dt / (e.state === 'tossed' ? 0.75 : e.state === 'toBowl' ? 1.9 : 1.15));
         const k = e.u * e.u * (3 - 2 * e.u);
         e.path.getPoint(k, pos);
         if (e.u === 1) {
@@ -298,21 +326,26 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           if (e.state === 'tossed') {
             e.state = 'falling';
             vel.set(0, -1, 0);
-          } else if (e.time > COOKED_ENOUGH) {
+          } else if (e.state === 'toBowl') {
             e.state = 'cooling';
             e.u = 0;
+            game.audio?.splash(0.4);
+          } else if (e.state === 'toPlate') {
+            e.result = judge(e.egg);
+            e.state = 'open';
+            e.pop = 0;
+            game.audio?.clink();
+            callback.current({ kind: 'result', result: e.result, time: e.time, pos: e.pos.clone() });
           } else e.state = 'home';
         }
       } else if (e.state === 'cooling') {
-        e.u += dt / 1.1;
-        heat(e.egg, (dt / 1.1) * ICE_SECONDS, ICE_F);
-        if (e.u >= 1) {
-          e.result = judge(e.egg);
-          e.state = 'open';
-          e.pop = 0;
-          game.focus = e.i;
-          callback.current({ kind: 'result', result: e.result, time: e.time, pos: e.pos.clone() });
-        }
+        const part = Math.min(1 - e.u, dt / ICE_TIME);
+        e.u += part;
+        if (part > 0) heat(e.egg, part * ICE_SECONDS, ICE_F);
+        pos.y = IN_BOWL[1] + Math.sin(t * 2.2) * 0.025 * (1 - e.u);
+        if (e.u >= 1 && !game.moving) e.state = 'ready';
+      } else if (e.state === 'ready' || e.state === 'open') {
+        // resting where it landed
       } else {
         const [x, z] = home(e); // also follows a window resize
         pos.x += (x - pos.x) * Math.min(1, dt * 8);
@@ -321,7 +354,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       }
 
       // tell the water, so it makes way
-      const wet = pos.y < WATER_TOP + 0.45 && Math.abs(pos.x) < 1 && ['water', 'falling', 'held', 'returning'].includes(e.state);
+      const wet = pos.y < WATER_TOP + 0.45 && Math.abs(pos.x) < 1 && ['water', 'falling', 'held', 'toBowl'].includes(e.state);
       game.sim?.moveObject(e.i, pos.x, pos.y - WATER_TOP, pos.z, wet ? 0.27 : 0);
 
       // --- draw ---
@@ -338,8 +371,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       g.scale.setScalar(spring);
       if (open) {
         // two halves side by side, cut faces up toward you
-        v.q.setFromEuler(v.e.set(-0.72 - 0.5 * game.above, 0, 0));
-        g.position.y = 0.22;
+        v.q.setFromEuler(v.e.set(-0.85 - 0.4 * game.above, 0, 0));
         cuts.current[e.i].position.set(-0.26, 0, 0);
         others.current[e.i].position.set(0.26, 0, 0);
       } else if (sliced) {
@@ -367,15 +399,15 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       // --- the label that follows it ---
       const tag = tags.current[e.i];
       if (tag) {
-        const show = e.state === 'water' || e.state === 'cooling';
+        const show = !game.moving && ((e.state === 'water' && inside) || e.state === 'cooling');
         tag.classList.toggle('is-shown', show);
         if (show) {
           v.p.copy(pos);
-          v.p.y = e.state === 'water' ? (inside ? pos.y + (e.i === 2 ? 0.6 : 0.3) : WATER_TOP + 0.1) : pos.y + 0.5;
+          v.p.y = e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
-          tag.firstChild.textContent = e.state === 'cooling' ? 'Cooling' : formatClock(e.time);
-          tag.lastChild.textContent = inside && e.state === 'water' ? `${Math.round(e.egg.T[0])}°F inside` : '';
+          tag.firstChild.textContent = e.state === 'cooling' ? `Cooling ${Math.round(e.u * 100)}%` : `${Math.round(e.egg.T[0])}°F in the middle`;
+          tag.lastChild.textContent = '';
         }
       }
     }

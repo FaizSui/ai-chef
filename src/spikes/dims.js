@@ -5,6 +5,8 @@ export const FLOOR_Y = 0.1; // pot floor, measured from the bottom of the pot
 export const SURFACE_Y = 0.84; // water surface
 export const POT_H = 0.95;
 export const POT_Y = 0.34; // where the pot sits, on the burner grate
+export const BOWL = [2.6, 0, 0.1]; // ice water
+export const PLATE = [2.5, 0, 3.2]; // where the cooked egg is opened
 
 /** What the parts of the scene tell each other every frame, outside React. */
 export function createGame() {
@@ -13,7 +15,11 @@ export function createGame() {
     lookTarget: 0,
     above: 0, // 1 = camera looking down into the pot (eased)
     aboveTarget: 0,
-    waterF: 212,
+    step: 'start', // id of the current guide step
+    rate: 0, // how fast egg time runs (1 = 40 times real life)
+    moving: false, // the camera is between shots
+    heat: 0,
+    waterF: 70,
     boil: { current: 0 }, // how hard the water is boiling, 0 to 1
     eggs: [],
     focus: -1, // which egg the clock and the monitor follow
@@ -23,6 +29,8 @@ export function createGame() {
     splash: () => {}, // set by Boil: (x, z, strength)
     celebrate: () => {}, // set by Sparks: (position)
     toss: () => {}, // set by Eggs: put the next egg in
+    open: () => {}, // set by Eggs: open the cooled egg
+    reset: () => {}, // set by Eggs: a fresh set of eggs
     lift: () => {}, // set by Eggs: take out the egg that has cooked longest
   };
 }

@@ -10,7 +10,9 @@ import { Eggs, EGG_COUNT } from './Eggs.jsx';
 import { Probe } from './Probe.jsx';
 import { Monitor } from './Monitor.jsx';
 import { Knob } from './Knob.jsx';
-import { ORDERS, firstOrder, nextOrder, serve } from './orders.js';
+import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
+import { Director, Pointers } from './Director.jsx';
+import { Table } from './Table.jsx';
 import { createAudio } from './audio.js';
 import { CUT, GlassPot, useViews } from './GlassPot.jsx';
 import { FLAME, HEAT_STOPS, THERMAL_GLSL, WATER_F, thermalUniforms, withThermal } from './thermal.js';
@@ -72,7 +74,7 @@ const RED_LINEAR = new THREE.Color(POT_RED).toArray().map((v) => v.toFixed(4)).j
 //                              12 frames, plus the measured render cost per frame
 //   &every=4                   simulation frames between captured frames (60 per second)
 //   &warmup=240                frames to run before capturing; &ramp=1 sweeps the heat 0 → 1
-//   ?look=1&eggs=2&cook=240    start inside the glass pot with 2 eggs that have cooked 240 seconds
+//   ?step=watch&cook=240       start at a step (see guide.js), with the egg already cooked 240 seconds
 //   ?above=1                   start looking down into the pot
 //   &timed=60                  frames to time, and to check for rendering failures
 //   ?still=1                   run the warm-up, then freeze, to see one frame on the real page
@@ -83,13 +85,14 @@ const QUALITY_LEVELS = ['low', 'medium', 'high'];
 const FORCED_QUALITY = QUALITY_LEVELS.includes(params.get('quality')) ? params.get('quality') : null;
 // ?off=bloom,shadow,water leaves pieces out, to measure what each one costs
 const OFF = new Set((params.get('off') || '').split(','));
-const START = { eggs: Math.min(3, Number(params.get('eggs')) || 0), cook: Number(params.get('cook')) || 0 };
+const FIRST = Math.max(0, STEPS.findIndex((s) => s.id === params.get('step')));
+const at = (id) => STEPS.findIndex((s) => s.id === id);
+const LATE = FIRST > at('egg'); // testing from a step where the egg is already in
+const START = { eggs: LATE ? 1 : 0, cook: Number(params.get('cook')) || 0 };
 const DPR = { low: 1, medium: 1.25, high: 2 };
 
-const BEST_KEY = 'aichef:eggs-best';
-
 export default function PotSpike() {
-  const [heat, setHeat] = useState(() => Math.min(1, Math.max(0, Number(params.get('heat') ?? 0.75))));
+  const [heat, setHeat] = useState(() => Number(params.get('heat') ?? (FIRST >= at('boil') ? 0.6 : 0)));
   const [quality, setQuality] = useState(FORCED_QUALITY ?? 'high');
   const [sheet, setSheet] = useState(null);
   const [ready, setReady] = useState(false);
@@ -99,29 +102,28 @@ export default function PotSpike() {
   const tags = useRef([]);
   const probe = useRef(null);
   const waterRef = useRef(null);
-  const clockRef = useRef(null);
+  const bigRef = useRef(null);
+  const arrow = useRef(null);
+
+  const [index, setIndex] = useState(FIRST);
+  const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
+  const [moving, setMoving] = useState(false);
+  const [goal, setGoal] = useState('jammy');
+  const [result, setResult] = useState(null);
+  const [say, setSay] = useState('');
+  const [thermal, setThermal] = useState(FIRST > at('thermal'));
+  const [above, setAbove] = useState(params.get('above') === '1');
   const game = useMemo(() => {
     const g = createGame();
-    if (params.get('look') === '1') g.look = g.lookTarget = 1;
-    if (params.get('above') === '1') g.above = g.aboveTarget = 1;
-    if (START.eggs) g.focus = 0;
+    if (thermal) g.look = g.lookTarget = 1;
+    if (above) g.above = g.aboveTarget = 1;
+    if (LATE) g.focus = 0;
+    if (FIRST > at('boil')) g.waterF = 212;
     g.audio = createAudio();
     return g;
-  }, []);
-
-  const [thermal, setThermal] = useState(game.lookTarget === 1);
-  const [above, setAbove] = useState(game.aboveTarget === 1);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [muted, setMuted] = useState(game.audio.muted);
-  const [inWater, setInWater] = useState(START.eggs);
-  const [order, setOrder] = useState(firstOrder);
-  const [served, setServed] = useState(null); // { right, title, why, points }
-  const [flash, setFlash] = useState(false); // show the result over a running clock
-  const [score, setScore] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(() => Number(localStorage.getItem(BEST_KEY)) || 0);
-  const timers = useRef([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const step = STEPS[index];
 
   // browsers only allow sound after a click or key press
   useEffect(() => {
@@ -135,54 +137,84 @@ export default function PotSpike() {
     };
   }, [game]);
 
-  const onEgg = (e) => {
-    if (e.kind === 'count') setInWater(e.count);
-    if (e.kind === 'in' && served && !served.right) setServed(null);
-    if (e.kind === 'result') {
-      const r = serve(order, e.result);
-      if (r.right) {
-        const run = streak + 1;
-        r.points = 100 * Math.min(5, run);
-        const total = score + r.points;
-        setStreak(run);
-        setScore(total);
-        if (total > best) {
-          setBest(total);
-          localStorage.setItem(BEST_KEY, String(total));
-        }
-        game.audio.win();
-        game.celebrate(e.pos);
-        later(() => {
-          setOrder(nextOrder(order));
-          setServed(null);
-        }, 4200);
-      } else {
-        setStreak(0);
-        game.audio.miss();
+  const showHeat = (on) => {
+    game.lookTarget = on ? 1 : 0;
+    setThermal(on);
+  };
+  const goTo = (id) => {
+    const next = at(id);
+    setDone(false);
+    setIndex(next);
+    game.step = id;
+    game.aboveTarget = 0;
+    setAbove(false);
+    if (id === 'watch') showHeat(true);
+    if (id === 'ice') showHeat(false); // back to real color for the reveal
+  };
+  game.step = step.id;
+
+  // Finishing a step: a beat to enjoy it, then the camera moves on.
+  useEffect(() => {
+    if (!done || STILL) return undefined;
+    game.audio.camera();
+    const timer = setTimeout(
+      () => {
+        let next = STEPS[index + 1];
+        if (next.id === 'thermal' && result) next = STEPS[index + 2]; // already learned it last time
+        goTo(next.id);
+      },
+      { lift: 350, open: 250, egg: 1500, thermal: 1300 }[step.id] ?? 1000
+    );
+    return () => clearTimeout(timer);
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Checked every frame from inside the scene.
+  const tick = () => {
+    game.heat = heatRef.current;
+    const line = step.say?.(game, goal) ?? '';
+    if (line !== say) setSay(line);
+    game.rate = game.moving || done ? 0 : (step.rate?.(game, goal) ?? 0);
+    if (step.id === 'lift' && done) game.rate = 0;
+    if (!done && !game.moving && step.done?.(game)) setDone(true);
+    const el = bigRef.current;
+    if (el && (step.big === 'water' || step.big === 'clock')) {
+      const text = step.big === 'water' ? `${Math.round(game.waterF)}°F` : formatClock(game.eggs[game.focus]?.time ?? 0);
+      if (el.dataset.text !== text) {
+        el.dataset.text = text;
+        [...el.children].forEach((c, k) => {
+          c.textContent = text[k] ?? '';
+          c.className = text[k] === ':' ? 'is-colon' : text[k] === '°' ? 'is-degree' : '';
+        });
       }
-      setServed(r);
-      setFlash(true);
-      later(() => setFlash(false), 2600);
     }
   };
-  const view = (up) => {
-    game.audio.press();
-    game.aboveTarget = up ? 1 : 0;
-    setAbove(up);
+
+  const onEgg = (e) => {
+    if (e.kind !== 'result') return;
+    const r = { ...judgeFor(goal, e.result), time: formatClock(e.time) };
+    setResult(r);
+    setTimeout(() => {
+      if (r.right) {
+        game.audio.win();
+        game.celebrate(e.pos);
+      } else game.audio.miss();
+    }, 1500);
   };
-  const toggleThermal = () => {
-    game.audio.camera();
-    game.lookTarget = thermal ? 0 : 1;
-    setThermal(!thermal);
+  const again = (kind) => {
+    game.audio.press();
+    setGoal(kind);
+    game.reset();
+    if (heat < 0.45) setHeat(0.6);
+    goTo('egg');
   };
 
-  const level = heat < 0.06 ? 'Off' : heat < 0.45 ? 'Simmer' : heat < 0.8 ? 'Boil' : 'Rolling boil';
-  const clock = inWater > 0 && !flash;
-  const want = ORDERS[order.kind];
+  const level = heat < 0.06 ? 'Off' : heat < 0.43 ? 'Simmer' : heat < 0.8 ? 'Boil' : 'Rolling boil';
+  const numbers = step.big === 'water' || step.big === 'clock';
+  const playing = step.title;
 
   return (
     <main
-      className={`sim-page ${ready ? 'is-ready' : ''} ${thermal ? 'is-thermal' : ''} ${inWater > 0 ? 'is-cooking' : ''}`}
+      className={`sim-page at-${step.id} ${ready ? 'is-ready' : ''} ${thermal ? 'is-thermal' : ''} ${moving ? 'is-moving' : ''}`}
       onPointerMove={(e) => {
         game.pointer.x = e.clientX;
         game.pointer.y = e.clientY;
@@ -192,17 +224,15 @@ export default function PotSpike() {
     >
       <h1 className="visually-hidden">Perfect boiled eggs</h1>
 
-      {/* the biggest thing on the page is whatever matters right now */}
-      <div className={`sim-big ${!clock && !served && !score ? 'is-title' : ''} ${served && !clock ? (served.right ? 'is-right' : 'is-wrong') : ''}`}>
-        <span ref={clockRef} className="sim-clock" hidden={!clock} aria-hidden="true">
-          {/* one box per character, so the clock doesn't wobble as digits change */}
+      {/* the biggest thing on the page is the number that matters right now */}
+      <div className={`sim-big ${step.id === 'start' ? 'is-title' : ''} ${step.big === 'result' ? (result?.right ? 'is-right' : 'is-wrong') : ''}`}>
+        <span ref={bigRef} className="sim-clock" hidden={!numbers} aria-hidden="true">
+          {/* one box per character, so the number doesn't wobble as digits change */}
           {Array.from({ length: 5 }, (_, i) => (
             <i key={i} />
           ))}
         </span>
-        <span hidden={clock} key={served ? served.title : 'title'} aria-live="polite">
-          {served ? served.title : score ? 'Next order' : 'Perfect boiled eggs'}
-        </span>
+        {!numbers && !moving && <span key={step.id}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? result?.title : ''}</span>}
       </div>
 
       <div className="sim-canvas">
@@ -210,27 +240,42 @@ export default function PotSpike() {
           shadows={OFF.has('shadow') ? false : 'percentage'}
           dpr={CAPTURE ? 1 : Math.min(DPR[quality], window.devicePixelRatio || 1)}
           frameloop={CAPTURE ? 'never' : 'always'}
-          camera={{ position: [0, 4, 6], fov: 34, near: 0.5, far: 30 }}
+          camera={{ position: [0, 4, 6], fov: 34, near: 0.3, far: 30 }}
           style={{ touchAction: 'none' }}
           gl={{ antialias: false, alpha: true, preserveDrawingBuffer: !!CAPTURE }}
         >
           {!FORCED_QUALITY && !CAPTURE && <QualityGovernor quality={quality} setQuality={setQuality} />}
           <Suspense fallback={null}>
-            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} waterRef={waterRef} clockRef={clockRef} />
+            <Scene heatRef={heatRef} game={game} tags={tags} onEgg={onEgg} waterRef={waterRef} tick={tick} />
             <Probe game={game} label={probe} />
-            <CameraRig game={game} onReady={() => setReady(true)} />
+            <Director
+              game={game}
+              shot={step.shot}
+              cut={CAPTURE > 0}
+              onReady={() => setReady(true)}
+              onMove={(on) => {
+                game.moving = on;
+                setMoving(on);
+              }}
+            />
+            <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
           <Post quality={quality} />
         </Canvas>
       </div>
 
-      <div className="sim-scope" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      {/* film bars close in while the camera travels */}
+      <div className="sim-bars" aria-hidden="true" />
+      <svg className="sim-arrow" ref={arrow} aria-hidden="true">
+        <defs>
+          <marker id="sim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+            <path d="M0 0L10 5L0 10Z" fill="#ffb21a" />
+          </marker>
+        </defs>
+        <circle r="38" />
+        <path markerEnd="url(#sim-head)" />
+      </svg>
       <p className="sim-probe" ref={probe} aria-hidden="true">
         <i />
         <b />
@@ -247,46 +292,67 @@ export default function PotSpike() {
 
       <header className="sim-top">
         <a href="./">AI Chef</a>
-        <dl>
-          <div>
-            <dt>Best</dt>
-            <dd>{best}</dd>
-          </div>
-          <div>
-            <dt>Score</dt>
-            <dd key={score}>{score}</dd>
-          </div>
-          {streak > 1 && (
-            <div className="sim-streak">
-              <dt>In a row</dt>
-              <dd key={streak}>{streak}</dd>
-            </div>
-          )}
-        </dl>
+        {playing && (
+          <ol className="sim-progress" aria-label={`Step ${index} of ${COUNT}`}>
+            {STEPS.slice(1, -1).map((s, i) => (
+              <li key={s.id} className={i + 1 < index || (i + 1 === index && done) ? 'is-done' : i + 1 === index ? 'is-now' : ''} />
+            ))}
+          </ol>
+        )}
         <button type="button" className="sim-sound" aria-pressed={!muted} onClick={() => setMuted(game.audio.toggle())}>
           {muted ? 'Sound off' : 'Sound on'}
         </button>
       </header>
 
-      <section className={`sim-ticket ${served ? (served.right ? 'is-right' : 'is-wrong') : ''}`} key={order.number} aria-label="Current order">
-        <p className="sim-ticket-number">Order {order.number}</p>
-        <div className="sim-ticket-body">
-          <EggPicture yolk={want.yolk} shine={want.shine} />
-          <div>
-            <h2>{want.name}</h2>
-            <p>{want.want}</p>
-          </div>
+      {step.id === 'start' && (
+        <div className="sim-start">
+          <p>Cook an egg with a firm white and a runny yolk, and see the heat move through it.</p>
+          <button type="button" className="sim-action" onClick={() => (game.audio.press(), goTo('light'))}>
+            Start cooking
+          </button>
         </div>
-        {served && <p className="sim-stamp">{served.right ? `+${served.points}` : 'Try again'}</p>}
-      </section>
+      )}
+
+      {playing && (
+        <section className={`sim-card ${done ? 'is-done' : ''}`} key={step.id} aria-live="polite">
+          <p className="sim-card-count">
+            Step {index} of {COUNT}
+          </p>
+          <h2>{step.title}</h2>
+          <p className="sim-card-say">{done ? 'Done!' : say}</p>
+          {step.button && !done && (
+            <button type="button" className="sim-action" disabled={moving} onClick={() => (game.audio.press(), step.press(game))}>
+              {step.button}
+            </button>
+          )}
+          <p className="sim-card-why">{step.why}</p>
+        </section>
+      )}
+
+      {step.id === 'result' && result && (
+        <section className="sim-card is-result" aria-live="polite">
+          <h2>
+            Cooked for {result.time}
+          </h2>
+          <p className="sim-card-say">
+            {!result.right && `You wanted a ${GOALS[goal].want}. `}
+            {result.why}
+          </p>
+          <p className="sim-card-why">{result.right ? 'Now try another kind:' : 'Want another go?'}</p>
+          <div className="sim-goals">
+            {Object.entries(GOALS).map(([id, g]) => (
+              <button type="button" key={id} onClick={() => again(id)}>
+                <EggPicture yolk={g.yolk} shine={g.shine} />
+                <b>{g.name}</b>
+                <span>{g.want}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <aside className="sim-side">
         <Monitor game={game} />
-        {served && (
-          <p className="sim-why" aria-live="polite">
-            {served.why}
-          </p>
-        )}
         <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
           <span>40°F</span>
           <i />
@@ -294,35 +360,42 @@ export default function PotSpike() {
         </p>
       </aside>
 
-      <div className="sim-console">
-        {/* both buttons always stay put, so the knob never moves under your hand */}
-        <div className="sim-actions">
-        <button type="button" className={`sim-action ${inWater ? 'is-second' : ''}`} disabled={inWater >= EGG_COUNT} onClick={() => (game.audio.press(), game.toss())}>
-          {inWater ? 'Add another' : 'Drop an egg in'}
-        </button>
-        <button type="button" className={`sim-action ${inWater ? '' : 'is-second'}`} disabled={!inWater} onClick={() => (game.audio.press(), game.lift())}>
-          Take it out
-        </button>
+      {playing && (
+        <div className="sim-console">
+          <div className={`sim-burner ${step.spotlight === 'knob' && !done ? 'is-spotlit' : ''}`}>
+            <Knob value={heat} onChange={setHeat} onTick={() => game.audio.tick()} label={level} />
+            <p className="sim-led">
+              <output ref={waterRef}>70°F</output>
+              <span>{level}</span>
+            </p>
+          </div>
+          <div className="sim-views">
+            <button
+              type="button"
+              aria-pressed={above}
+              onClick={() => {
+                game.audio.press();
+                game.aboveTarget = above ? 0 : 1;
+                setAbove(!above);
+              }}
+            >
+              From above
+            </button>
+            <button
+              type="button"
+              className={`sim-thermal ${step.spotlight === 'thermal' && !done ? 'is-spotlit' : ''}`}
+              aria-pressed={thermal}
+              disabled={index < at('thermal') && !result}
+              onClick={() => {
+                game.audio.camera();
+                showHeat(!thermal);
+              }}
+            >
+              Thermal
+            </button>
+          </div>
         </div>
-        <div className="sim-burner">
-          <Knob value={heat} onChange={setHeat} onTick={() => game.audio.tick()} label={level} />
-          <p className="sim-led">
-            <output ref={waterRef}>212°F</output>
-            <span>{level}</span>
-          </p>
-        </div>
-        <div className="sim-views" role="group" aria-label="Camera">
-          <button type="button" aria-pressed={!above} onClick={() => view(false)}>
-            Side
-          </button>
-          <button type="button" aria-pressed={above} onClick={() => view(true)}>
-            Above
-          </button>
-          <button type="button" className="sim-thermal" aria-pressed={thermal} onClick={toggleThermal}>
-            Thermal
-          </button>
-        </div>
-      </div>
+      )}
 
       <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
       {sheet && !STILL && (
@@ -335,7 +408,7 @@ export default function PotSpike() {
   );
 }
 
-// What the customer wants, as a picture.
+// A kind of boiled egg, as a picture.
 function EggPicture({ yolk, shine }) {
   return (
     <svg viewBox="0 0 60 74" aria-hidden="true">
@@ -399,47 +472,6 @@ function Post({ quality }) {
       <PageComposite exposure={1.1} />
     </EffectComposer>
   );
-}
-
-// A framed shot that breathes a little and leans toward the pointer. Pulls back
-// on tall screens so the pot still fits.
-const CAM = { x: 0, y: 4.15, z: 6.1, tx: 0, ty: 1.0, tz: 0 };
-function CameraRig({ game, onReady }) {
-  const lean = useRef({ x: 0, y: 0, start: null });
-  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-  useFrame(({ camera, clock, pointer, size }, dt) => {
-    const l = lean.current;
-    if (l.start === null) {
-      l.start = clock.elapsedTime;
-      onReady();
-    }
-    const t = clock.elapsedTime - l.start;
-    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 2.5);
-    if (!CAPTURE && !still) {
-      l.x += (pointer.x - l.x) * k;
-      l.y += (pointer.y - l.y) * k;
-    }
-    const intro = still ? 0 : Math.pow(1 - Math.min(1, t / 2.6), 3); // opening push-in
-    const sway = still ? 0 : 1;
-    const yaw = l.x * 0.3 + Math.sin(t * 0.31) * 0.025 * sway - intro * 0.35;
-    const pitch = -l.y * 0.09 + Math.sin(t * 0.23 + 1) * 0.01 * sway + intro * 0.12;
-    const back = Math.max(1, Math.min(1.68, 1.0 / (size.width / size.height))) * (1 + intro * 0.35);
-    const dx = CAM.x - CAM.tx;
-    const dy = CAM.y - CAM.ty;
-    const dz = CAM.z - CAM.tz;
-    // looking inside drops the view low enough to see through the side of the glass
-    const above = THREE.MathUtils.smoothstep(game.above, 0, 1);
-    const look = THREE.MathUtils.smoothstep(game.look, 0, 1) * (1 - above);
-    const tall = size.width / size.height < 1.1;
-    const r = Math.hypot(dx, dy, dz) * back * (1 + (tall ? 0.04 : 0.16) * above);
-    const side = Math.asin(dy / Math.hypot(dx, dy, dz)) * (1 - 0.6 * look);
-    const elevation = THREE.MathUtils.lerp(side, 1.24, above) + pitch; // 1.24 rad is about 71°
-    const ty = (tall ? 0.62 : CAM.ty) - 0.06 * look;
-    const tz = CAM.tz + (tall ? -0.02 : -0.2) * above; // keeps the pot clear of the headline
-    camera.position.set(CAM.tx + Math.sin(yaw) * Math.cos(elevation) * r, ty + Math.sin(elevation) * r, tz + Math.cos(yaw) * Math.cos(elevation) * r);
-    camera.lookAt(CAM.tx, ty, tz);
-  });
-  return null;
 }
 
 // Picks the quality level from how long frames actually take. It uses the median
@@ -579,40 +611,29 @@ function CaptureDirector({ heatRef, onDone }) {
   return null;
 }
 
-function Scene({ heatRef, game, tags, onEgg, waterRef, clockRef }) {
+function Scene({ heatRef, game, tags, onEgg, waterRef, tick }) {
   useViews(game);
   // The water warms and cools toward what the burner can hold, and never goes
   // past 212°F, where it boils. How hard it bubbles follows from both.
   useFrame((_, dt) => {
     const heat = heatRef.current;
     const holds = heat < 0.06 ? 75 : Math.min(212, 145 + heat * 160);
-    const rate = holds > game.waterF ? 0.12 + heat * 0.5 : 0.09;
-    game.waterF += (holds - game.waterF) * (1 - Math.exp(-rate * Math.min(dt, 0.1)));
+    const most = Math.min(dt, 0.1);
+    game.waterF += THREE.MathUtils.clamp(holds - game.waterF, -13 * most, (8 + heat * 26) * most);
     WATER_F.value = game.waterF;
     game.boil.current = heat * THREE.MathUtils.smoothstep(game.waterF, 160, 210);
     if (waterRef.current) {
       const text = `${Math.round(game.waterF)}°F`;
       if (waterRef.current.textContent !== text) waterRef.current.textContent = text;
     }
-    // the big clock follows the newest egg in the water
-    let e = game.eggs[game.focus];
-    if (e?.state !== 'water') e = game.eggs.find((o) => o.state === 'water');
-    if (e) {
-      game.focus = e.i;
-      const text = formatClock(e.time);
-      if (clockRef.current && clockRef.current.textContent !== text) {
-        [...clockRef.current.children].forEach((c, k) => {
-          c.textContent = text[k] ?? '';
-          c.className = text[k] === ':' ? 'is-colon' : '';
-        });
-      }
-    }
+    tick();
     game.audio?.update(dt, FLAME.heat.value, game.boil.current);
   });
   return (
     <>
       <StudioLights />
       <PageShadow />
+      <Table game={game} />
       <Burner heatRef={heatRef} />
       <Sparks game={game} />
       <Eggs game={game} tags={tags} onEgg={onEgg} start={START} />
@@ -1154,7 +1175,8 @@ function SteamPuffs({ heatRef, game }) {
     dt = Math.min(dt, 1 / 30);
     level.current = THREE.MathUtils.lerp(level.current, heatRef.current, 0.03);
     const amount = THREE.MathUtils.smoothstep(level.current, 0.2, 0.9);
-    const rate = 10 + amount * 30;
+    const warm = THREE.MathUtils.smoothstep(game.waterF, 110, 185); // cold water doesn't steam
+    const rate = warm * (10 + amount * 30);
     let spawn = Math.floor(rate * dt) + (Math.random() < (rate * dt) % 1 ? 1 : 0);
     while (spawn-- > 0) {
       const p = puffs.find((o) => !o.alive);
