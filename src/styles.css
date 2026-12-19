@@ -1538,24 +1538,63 @@ button.button:disabled {
 }
 
 .sim-card-why {
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 10px;
+  padding-top: 8px;
   border-top: 2px solid rgba(251, 241, 224, 0.28);
   font-size: 1.0625rem;
   line-height: 1.4;
 }
 
+.sim-card.is-result {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 68svh;
+  overflow-y: auto;
+}
+
+.sim-carry {
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-carry b {
+  color: var(--yolk);
+}
+
+.sim-goals .is-earned {
+  font-weight: 800;
+  background: #075258;
+  color: var(--cream);
+  padding: 2px 9px;
+  border-radius: 12px;
+}
+
+.sim-burner {
+  position: absolute;
+  left: 12px;
+  top: 80px;
+  z-index: 4;
+  padding: 12px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+
+.sim-burner:not(:focus-within) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
 .sim-goals {
+  width: 100%;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
   margin-top: 14px;
 }
 
 .sim-page .sim-goals button {
   display: grid;
   justify-items: center;
-  padding: 12px 8px 10px;
+  padding: 10px 2px 8px;
   border: 0;
   border-radius: 16px;
   background: var(--cream);
@@ -1580,8 +1619,7 @@ button.button:disabled {
 }
 
 .sim-goals span {
-  font-size: 0.9375rem;
-  white-space: nowrap;
+  font-size: clamp(0.8rem, 1.2vw, 0.9375rem);
 }
 
 /* opening title */

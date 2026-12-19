@@ -96,7 +96,7 @@ export function Stove({ game, heatRef, onHeat }) {
     }
     onHeat(next);
   };
-  const locked = () => game.moving || game.step === 'start' || game.step === 'pour';
+  const locked = () => game.moving || ['start', 'pour', 'ice', 'open', 'result'].includes(game.step);
   const center = useMemo(() => new THREE.Vector3(), []);
   // Angle of the pointer around the knob, as seen on screen.
   const angle = (e) => {

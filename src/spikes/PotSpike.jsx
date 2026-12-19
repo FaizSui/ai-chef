@@ -109,6 +109,7 @@ export default function PotSpike() {
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
   const [moving, setMoving] = useState(false);
   const [goal, setGoal] = useState('jammy');
+  const [records, setRecords] = useState({});
   const [result, setResult] = useState(null);
   const [say, setSay] = useState('');
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
@@ -123,6 +124,7 @@ export default function PotSpike() {
     g.step = STEPS[FIRST].id;
     g.fill = FIRST > at('pour') ? 1 : 0;
     WATER_Y.value = g.fill ? SURFACE_Y : FLOOR_Y + 0.006;
+    g.setBoil = () => setHeat(0.6);
     g.audio = createAudio();
     return g;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -168,7 +170,7 @@ export default function PotSpike() {
     const timer = setTimeout(
       () => {
         let next = STEPS[index + 1];
-        if (next.id === 'thermal' && result) next = STEPS[index + 2]; // already learned it last time
+        if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         goTo(next.id);
       },
       { lift: 200, open: 150, watch: 1050 }[step.id] ?? 650
@@ -199,18 +201,41 @@ export default function PotSpike() {
 
   const onEgg = (e) => {
     if (e.kind !== 'result') return;
-    const r = { ...judgeFor(goal, e.result), time: formatClock(e.time) };
+    const r = {
+      ...judgeFor(goal, e.result),
+      kind: GOALS[e.result]?.name ?? (e.result === 'green' ? 'Green ring' : 'Runny white'),
+      time: formatClock(e.time),
+      lift: Math.round(e.liftF),
+      peak: Math.round(e.peak),
+      pos: e.pos,
+    };
     setResult(r);
-    setTimeout(() => {
-      if (r.right) {
-        game.audio.win();
-        game.celebrate(e.pos);
-      } else game.audio.miss();
-    }, 1500);
+    if (r.right) setRecords((old) => ({ ...old, [goal]: r.time }));
   };
+
+  useEffect(() => {
+    if (step.id !== 'result' || !result) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => {
+      if (result.right) {
+        game.audio.win();
+        if (!reduced) game.celebrate(result.pos);
+      } else game.audio.miss();
+    }, reduced ? 50 : 1150);
+    return () => clearTimeout(timer);
+  }, [step.id, result, game]);
+
+  // When the shot settles, keyboard players can act without tabbing through the header.
+  useEffect(() => {
+    if (moving || done || step.id === 'start') return;
+    const action = document.querySelector('.sim-say button:enabled, .sim-thermal.is-spotlit, .sim-goals button');
+    if (action && !document.activeElement?.matches('input, .sim-sound:focus-visible')) action.focus({ preventScroll: true });
+  }, [step.id, moving, done]);
   const again = (kind) => {
     game.audio.press();
     setGoal(kind);
+    game.replay = true;
+    setResult(null);
     game.reset();
     if (heat < 0.45) setHeat(0.6);
     goTo('egg');
@@ -338,20 +363,18 @@ export default function PotSpike() {
 
       {step.id === 'result' && result && (
         <section className="sim-card is-result" aria-live="polite">
-          <h2>
-            Cooked for {result.time}
-          </h2>
-          <p className="sim-card-say">
-            {!result.right && `You wanted a ${GOALS[goal].want}. `}
-            {result.why}
+          <h2>{result.kind} · {result.time}</h2>
+          <p className="sim-card-say">{result.why} {result.retry}</p>
+          <p className="sim-carry">Middle at lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
+          <p className="sim-card-why">
+            {Object.keys(records).length === 3 ? 'All three! Same egg, different times.' : `${Object.keys(records).length} of 3 cooked to order. Pick an egg.`}
           </p>
-          <p className="sim-card-why">{result.right ? 'Now try another kind:' : 'Want another go?'}</p>
           <div className="sim-goals">
             {Object.entries(GOALS).map(([id, g]) => (
               <button type="button" key={id} onClick={() => again(id)}>
                 <EggPicture yolk={g.yolk} shine={g.shine} />
                 <b>{g.name}</b>
-                <span>{g.want}</span>
+                <span className={records[id] ? 'is-earned' : ''}>{records[id] || g.want}</span>
               </button>
             ))}
           </div>
@@ -367,8 +390,8 @@ export default function PotSpike() {
         </p>
       </aside>
 
-      {playing && index >= at('light') && (
-        <label className="visually-hidden">
+      {playing && index >= at('light') && index <= at('lift') && (
+        <label className="sim-burner">
           Burner heat
           <input type="range" min="0" max="1" step="0.05" value={heat} aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />
         </label>
@@ -636,7 +659,9 @@ function Scene({ heatRef, game, tags, onEgg, onHeat, tick }) {
       <StudioLights />
       <PageShadow />
       <Table game={game} />
-      <Stove game={game} heatRef={heatRef} onHeat={onHeat} />
+      <group visible={!['open', 'result'].includes(game.step)}>
+        <Stove game={game} heatRef={heatRef} onHeat={onHeat} />
+      </group>
       <group position={[0, STOVE_H, 0]}>
         <Burner heatRef={heatRef} />
       </group>

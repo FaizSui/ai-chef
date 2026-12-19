@@ -482,9 +482,9 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           tag.firstChild.textContent = chilling
             ? `Middle: ${Math.round(e.liftF)}°F → ${Math.round(e.egg.T[0])}°F`
             : `${Math.round(e.egg.T[0])}°F in the middle`;
-          tag.children[1].textContent = game.step === 'watch' ? `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}` : '';
-          if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F · ${Math.round(e.u * ICE_SECONDS)} s in ice`;
-          if (game.step === 'lift') {
+          if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
+          else if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F · ${Math.round(e.u * ICE_SECONDS)} s in ice`;
+          else if (game.step === 'lift') {
             const [low, high] = game.target.band;
             const mid = Math.round(e.egg.T[0]);
             const aiming = mid >= low && mid <= high;

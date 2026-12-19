@@ -17,15 +17,20 @@ export function liftRate(mid, [low, high]) {
 }
 
 const WHY = {
-  'runny-white': 'The white next to the yolk never got hot enough to turn firm.',
-  jammy: 'The white turned firm, but the heat hadn’t reached the middle of the yolk yet.',
-  fudgy: 'The middle got hot enough to thicken, but not to turn firm.',
-  hard: 'The heat made it all the way to the middle, so the whole yolk is firm.',
-  green: 'It stayed very hot for too long. Iron from the yolk and sulfur from the white made a green ring. It’s safe to eat.',
+  'runny-white': 'The white stayed runny.',
+  jammy: 'The white set while the middle stayed runny.',
+  fudgy: 'The middle got hot enough to thicken.',
+  hard: 'The middle got hot enough to turn firm.',
+  green: 'Too much time in the heat made a green ring.',
+};
+const RETRY = {
+  jammy: 'For soft, lift as soon as the white sets.',
+  fudgy: 'For medium, lift at 132°F in the middle.',
+  hard: 'For hard, lift at 160°F in the middle.',
 };
 export function judgeFor(goal, result) {
   const off = RANK.indexOf(result) - RANK.indexOf(goal);
-  return { right: off === 0, title: off === 0 ? 'Perfect!' : off < 0 ? 'Too soon' : 'Too long', why: WHY[result] };
+  return { right: off === 0, title: off === 0 ? 'Perfect!' : off < 0 ? 'Too soon' : 'Too long', why: WHY[result], retry: off ? RETRY[goal] : '' };
 }
 
 const focus = (g) => g.eggs[g.focus];
@@ -44,7 +49,7 @@ export const STEPS = [
     shot: { yaw: 0.04, lift: 0.6, r: 7.3, up: 0.075, at: [0.6, 1.5, 0.1], tall: { r: 8.9, at: [0.4, 1.4, 0.5], up: 0.085 } }, arrow: 'jug', done: (g) => g.fill >= 1,
   },
   {
-    id: 'light', cheer: 'Lit!', title: 'Light the burner', say: () => 'Turn the red knob to Boil.',
+    id: 'light', cheer: 'Lit!', title: 'Light the burner', button: 'Light for me', press: (g) => g.setBoil(), say: () => 'Turn the red knob to Boil.',
     why: 'The flame heats the pot, and the pot heats the water.',
     shot: { yaw: 0.2, lift: 0.37, r: 5.6, at: [0, 0.95, 0.45] }, arrow: 'knob', done: (g) => g.heat >= 0.45 && !g.turning,
   },
@@ -65,7 +70,7 @@ export const STEPS = [
   },
   {
     id: 'watch', title: 'Heat the egg', arrow: 'tap',
-    say: (g) => g.waterF < 210 ? COLD : g.autoHeat ? 'Watch the white heat up first.' : g.heatPointer !== null ? 'Let go to pause time.' : 'Hold the egg to speed up time.',
+    say: (g) => g.waterF < 210 ? COLD : g.autoHeat ? 'Watch the white heat up first.' : g.heatPointer !== null ? 'Let go to pause time.' : 'Hold the egg until the white sets.',
     button: 'Heat for me', press: (g) => { g.autoHeat = true; },
     cheer: 'Firm white, cooler middle!',
     why: 'Heat moves in from the shell. The middle warms up last.',
