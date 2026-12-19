@@ -1,4 +1,4 @@
-// The guided cook: nine steps, each with an exact instruction, the one thing
+// The guided cook: ten steps, each with an exact instruction, the one thing
 // that finishes it, the camera shot it's filmed from, and how fast egg time runs.
 
 const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
@@ -86,6 +86,13 @@ export const STEPS = [
     id: 'ice', title: 'Cool it in ice water', say: () => 'Watch the middle in the ice bath.',
     why: 'The shell cools first. Heat inside can still warm the middle.',
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
+  },
+  {
+    id: 'peel', title: 'Peel the egg', cheer: 'All clean!',
+    say: (g) => (g.peel?.phase === 'crack' ? 'Tap the egg to crack it all over.' : 'Swipe across the egg to peel it.'),
+    button: 'Peel it for me', press: (g) => g.peelForMe(),
+    why: 'Hot water set the white before it could stick to the shell.',
+    shot: { yaw: 0.02, lift: 1.02, r: 2.25, at: [2.5, 0.3, 3.2], tall: { r: 2.5, up: 0.08 } }, arrow: 'tap', done: (g) => Boolean(focus(g)?.peeled),
   },
   {
     id: 'open', title: 'Open it up', say: () => 'Slide the egg halves apart.', button: 'Open it for me', press: (g) => g.open(),

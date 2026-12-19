@@ -14,7 +14,7 @@ export function Table({ game }) {
   const bowlRef = useRef();
   const bowlSlide = useRef(early() ? 1 : 0);
   useFrame((_, dt) => {
-    const wanted = ['ice', 'open', 'result'].includes(game.step);
+    const wanted = ['ice', 'peel', 'open', 'result'].includes(game.step);
     slide.current += ((wanted ? 0 : 1) - slide.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3));
     bowlSlide.current += ((early() ? 1 : 0) - bowlSlide.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3));
     bowlRef.current.position.x = BOWL[0] + bowlSlide.current * 6;

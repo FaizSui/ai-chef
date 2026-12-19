@@ -1,0 +1,402 @@
+import { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import { PLATE } from './dims.js';
+import { makeEggGeometry } from './eggs.js';
+import { THERMAL_GLSL, thermalUniforms } from './thermal.js';
+
+// Cracking and peeling. The shell is divided into jagged cells (a Voronoi
+// pattern: every point belongs to its nearest seed). A tap cracks the cells
+// around your finger. A swipe pulls cracked cells off, and each one flies away
+// as its own piece of shell and lands on the plate.
+
+const N = 30;
+const SCALE = 0.32; // same size as the eggs in Eggs.jsx
+const BARE = 0.965; // the egg under the shell is a little smaller
+const TAP = 0.95; // how far cracks run from a tap, as an angle in radians
+const FLIGHT = 0.55;
+const TIP = 0.72; // seeds further out than this sit at the ends of the egg
+
+const seeds = Array.from({ length: N }, (_, i) => {
+  const y = 1 - (2 * (i + 0.5)) / N;
+  const a = i * 2.39996 + Math.sin(i * 12.9) * 0.28;
+  const r = Math.sqrt(1 - y * y);
+  return new THREE.Vector3(Math.cos(a) * r, y + Math.sin(i * 7.7) * 0.05, Math.sin(a) * r).normalize();
+});
+
+// The same wobble in JavaScript and in the shader, so a tap hits the piece you see.
+// A zigzag instead of a wave gives sharp corners, the way shell really breaks.
+const s = Math.sin;
+const zig = (x) => Math.asin(Math.sin(x)) / (Math.PI / 2);
+function warp(d) {
+  return new THREE.Vector3(
+    d.x + 0.07 * s(d.y * 6 + 1) + 0.062 * zig(d.z * 17 + d.y * 7) + 0.024 * zig(d.y * 41),
+    d.y + 0.07 * s(d.z * 6 + 2.3) + 0.062 * zig(d.x * 17 + d.z * 7) + 0.024 * zig(d.z * 41),
+    d.z + 0.07 * s(d.x * 6 + 4) + 0.062 * zig(d.y * 17 + d.x * 7) + 0.024 * zig(d.x * 41)
+  );
+}
+const directionOf = (p) => new THREE.Vector3(p.x / 0.76, p.y, p.z / 0.76).normalize();
+function nearest(d) {
+  const w = warp(d);
+  let a = 0;
+  let b = 0;
+  let da = 9;
+  let db = 9;
+  seeds.forEach((seed, i) => {
+    const k = w.distanceTo(seed);
+    if (k < da) [db, b, da, a] = [da, a, k, i];
+    else if (k < db) [db, b] = [k, i];
+  });
+  return { a, b, gap: db - da };
+}
+
+const CELLS = /* glsl */ `
+  uniform vec3 seeds[${N}];
+  uniform float cracked[${N}];
+  uniform float gone[${N}];
+  varying vec3 vEggAt;
+  vec3 zig(vec3 x) { return asin(clamp(sin(x), -1.0, 1.0)) / 1.5708; }
+  // x: cell, y: next nearest cell, z: distance to the crack between them
+  vec3 shellCell() {
+    vec3 d = normalize(vec3(vEggAt.x / 0.76, vEggAt.y, vEggAt.z / 0.76));
+    vec3 w = d + 0.07 * sin(d.yzx * 6.0 + vec3(1.0, 2.3, 4.0)) + 0.062 * zig(d.zxy * 17.0 + d.yzx * 7.0) + 0.024 * zig(d.yzx * 41.0);
+    float da = 9.0, db = 9.0;
+    int a = 0, b = 0;
+    for (int i = 0; i < ${N}; i++) {
+      float k = distance(w, seeds[i]);
+      if (k < da) { db = da; b = a; da = k; a = i; }
+      else if (k < db) { db = k; b = i; }
+    }
+    return vec3(float(a), float(b), db - da);
+  }
+  ${THERMAL_GLSL}
+`;
+
+function teach(material, key, uniforms, { color, normal = '', light = '' }) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, thermalUniforms(), uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vEggAt;\nuniform vec3 origin;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEggAt = position + origin;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float only;\n${CELLS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nvec3 cell = shellCell();\nint ca = int(cell.x + 0.5);\nint cb = int(cell.y + 0.5);\n${color}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`)
+      .replace(
+        '#include <opaque_fragment>',
+        `${light}
+         float facing = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
+         outgoingLight = mix(outgoingLight, heatColor(48.0) * (0.55 + 0.45 * facing), thermal);
+         #include <opaque_fragment>`
+      );
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
+const GLOW = /* glsl */ `
+  float rimLight = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
+  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.5, 0.26) * rimLight * 0.3;`;
+
+function makeShell(uniforms, only, origin = new THREE.Vector3()) {
+  const m = new THREE.MeshPhysicalMaterial({ color: '#f6e6d0', roughness: 0.6, sheen: 0.35, sheenColor: '#fff3e2', side: THREE.DoubleSide });
+  return teach(m, 'egg-shell-cells', { ...uniforms, only: { value: only }, origin: { value: origin } }, {
+    color: /* glsl */ `
+      if (only < -0.5 ? gone[ca] > 0.5 : abs(only - cell.x) > 0.5) discard;
+      float broken = max(cracked[ca], cracked[cb]);
+      if (only < -0.5) {
+        float line = (1.0 - smoothstep(0.008, 0.024, cell.z)) * broken;
+        // hairline cracks that run in from the big ones and fade out
+        vec3 d = normalize(vec3(vEggAt.x / 0.76, vEggAt.y, vEggAt.z / 0.76));
+        vec3 h = zig(d * vec3(15.0, 12.0, 14.0) + zig(d.zxy * 23.0) * 0.8 + cell.x);
+        float hair = (1.0 - smoothstep(0.02, 0.055, abs(h.x + h.y + h.z))) * (1.0 - smoothstep(0.1, 0.3, cell.z)) * cracked[ca];
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.14, 0.09), max(line * 0.95, hair * 0.5));
+        // the bright broken edge where the next piece has come off
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.94), (1.0 - smoothstep(0.03, 0.06, cell.z)) * gone[cb]);
+      }
+      if (!gl_FrontFacing) diffuseColor.rgb = vec3(1.0, 0.97, 0.92); // the smooth inside`,
+    // each broken piece sits at its own slight angle, so it catches the light differently
+    normal: /* glsl */ `
+      vec3 tilt = fract(sin(vec3(cell.x * 12.9 + 1.0, cell.x * 78.2 + 2.0, cell.x * 37.7 + 3.0)) * 43758.5) - 0.5;
+      normal = normalize(normal + tilt * 0.6 * cracked[ca]);`,
+    light: GLOW,
+  });
+}
+
+function makeBare(uniforms) {
+  const m = new THREE.MeshPhysicalMaterial({ color: '#fdfbf6', roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide });
+  return teach(m, 'egg-bare', { ...uniforms, only: { value: -1 }, origin: { value: new THREE.Vector3() } }, {
+    // a soft shadow along the edge of the shell that's still on
+    color: 'diffuseColor.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 0.16, cell.z)) * gone[ca] * (1.0 - gone[cb]);',
+    light: GLOW.replace('0.3;', '0.14;'),
+  });
+}
+
+// One piece of geometry per cell: its triangles plus a margin. The shader trims the exact edge.
+function makePieces() {
+  const whole = makeEggGeometry(SCALE, 0, Math.PI * 2, 72, 112).toNonIndexed();
+  const pos = whole.attributes.position;
+  const nor = whole.attributes.normal;
+  const lists = Array.from({ length: N }, () => new Set());
+  const p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const { a, b, gap } = nearest(directionOf(p.fromBufferAttribute(pos, i)));
+    const tri = Math.floor(i / 3);
+    lists[a].add(tri);
+    if (gap < 0.13) lists[b].add(tri);
+  }
+  return lists.map((tris, i) => {
+    const out = seeds[i].clone();
+    const center = new THREE.Vector3(out.x * 0.76, out.y, out.z * 0.76).multiplyScalar(SCALE);
+    const v = [];
+    const n = [];
+    for (const t of tris) {
+      for (let k = t * 3; k < t * 3 + 3; k++) {
+        v.push(pos.getX(k) - center.x, pos.getY(k) - center.y, pos.getZ(k) - center.z);
+        n.push(nor.getX(k), nor.getY(k), nor.getZ(k));
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    return { geometry: g, center, out: out.clone() };
+  });
+}
+
+// Shared, because the opened halves in Eggs.jsx wear the same bare egg white.
+const uniforms = { seeds: { value: seeds }, cracked: { value: new Array(N).fill(0) }, gone: { value: new Array(N).fill(0) } };
+export const bareEgg = makeBare(uniforms);
+export const BARE_SCALE = BARE;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function Peel({ game }) {
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const egg = useRef();
+  const roller = useRef();
+  const shards = useRef([]);
+  const { whole, hit, shell, pieces } = useMemo(() => {
+    const list = makePieces();
+    return {
+      whole: makeEggGeometry(SCALE, 0, Math.PI * 2, 56, 80),
+      hit: makeEggGeometry(SCALE * 1.1),
+      shell: makeShell(uniforms, -1),
+      pieces: list.map((piece, i) => ({ ...piece, material: makeShell(uniforms, i, piece.center) })),
+    };
+  }, []);
+
+  const c = useMemo(() => {
+    const state = {
+      phase: 'crack', // crack, peel, done
+      crackAt: new Array(N).fill(Infinity),
+      fly: new Array(N).fill(null),
+      roll: 0,
+      rollTo: 0,
+      bump: 0,
+      time: 0,
+      auto: false,
+      next: 0, // when the next piece may come off
+      touched: false,
+      last: null,
+      readyAt: Infinity,
+      m: new THREE.Matrix4(),
+      q: new THREE.Quaternion(),
+      spin: new THREE.Quaternion(),
+      v: new THREE.Vector3(),
+    };
+    state.reset = () => {
+      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, last: null, readyAt: Infinity });
+      state.crackAt.fill(Infinity);
+      state.fly.fill(null);
+      uniforms.cracked.value.fill(0);
+      uniforms.gone.value.fill(0);
+    };
+    return state;
+  }, []);
+  game.peel = c;
+
+  const crack = (d) => {
+    c.touched = true;
+    c.bump = 1;
+    game.audio?.crack();
+    seeds.forEach((seed, i) => {
+      const away = seed.angleTo(d);
+      if (away < (Math.abs(seed.y) >= TIP ? TAP * 1.35 : TAP)) c.crackAt[i] = Math.min(c.crackAt[i], c.time + away * 0.14);
+    });
+    // every tap does something: the closest unbroken spot always goes too
+    let near = -1;
+    seeds.forEach((seed, i) => {
+      if (c.crackAt[i] === Infinity && (near < 0 || seed.angleTo(d) < seeds[near].angleTo(d))) near = i;
+    });
+    if (near >= 0) c.crackAt[near] = c.time + 0.13;
+    const left = c.crackAt.filter((t) => t === Infinity).length;
+    if (left <= 2 && c.readyAt === Infinity) {
+      c.crackAt.forEach((t, i) => t === Infinity && (c.crackAt[i] = c.time + 0.2));
+      c.readyAt = c.time + 0.55;
+    }
+  };
+
+  // Take piece i off: work out where it lands on the plate, then let it fly there.
+  const pull = (i) => {
+    if (c.fly[i] || c.phase !== 'peel') return;
+    const { center, out } = pieces[i];
+    const from = center.clone().applyMatrix4(roller.current.matrixWorld);
+    const q = roller.current.getWorldQuaternion(new THREE.Quaternion());
+    const normal = out.clone().applyQuaternion(q);
+    // mostly to the side it came off, never on top of the egg
+    const a = Math.atan2(normal.z, normal.x * 1.4) + (Math.random() - 0.5) * 1.1;
+    const r = 0.62 + Math.random() * 0.26;
+    const to = new THREE.Vector3(PLATE[0] + Math.cos(a) * r, 0.085 + (r - 0.62) * 0.18 + Math.random() * 0.02, PLATE[2] + Math.sin(a) * r);
+    const flat = new THREE.Quaternion().setFromUnitVectors(normal, new THREE.Vector3((Math.random() - 0.5) * 0.4, Math.random() < 0.6 ? 1 : -1, (Math.random() - 0.5) * 0.4).normalize()).multiply(q);
+    c.fly[i] = { t: still ? 1 : 0, from, to, q, flat, axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), turns: 4 + Math.random() * 5, high: 0.28 + Math.random() * 0.2 };
+    uniforms.gone.value[i] = 1;
+    c.bump = Math.max(c.bump, 0.35);
+    game.audio?.peel(c.fly.filter(Boolean).length / N);
+    if (c.fly.filter((f) => !f).length === 0) {
+      c.phase = 'done';
+      c.readyAt = c.time + 0.45;
+    }
+  };
+
+  game.peelForMe = () => {
+    c.auto = true;
+    c.touched = true;
+  };
+
+  useFrame(({ clock }, raw) => {
+    const dt = Math.min(raw, 1 / 30);
+    const e = game.eggs[game.focus];
+    const active = game.step === 'peel' && e?.state === 'plated' && !e.peeled;
+    egg.current.visible = active;
+    c.time += dt;
+
+    if (active) {
+      if (c.phase === 'crack' && c.time > c.readyAt) {
+        c.phase = 'peel';
+        c.readyAt = Infinity;
+      }
+      if (c.phase === 'done' && c.time > c.readyAt) {
+        e.peeled = true; // the guide moves on, and Eggs.jsx takes over drawing it
+      }
+      const wants = (i) => (c.phase === 'crack' ? c.crackAt[i] === Infinity : !c.fly[i]);
+
+      if (c.auto && !game.moving && c.time > c.next) {
+        const i = seeds.findIndex((_, k) => wants(k) && Math.abs(wrap(Math.atan2(seeds[k].x, seeds[k].z) + c.roll)) < 1.3);
+        if (i >= 0) {
+          if (c.phase === 'crack') crack(seeds[i]);
+          else pull(i);
+          c.next = c.time + (c.phase === 'crack' ? 0.24 : 0.075);
+        }
+      }
+
+      // the last bits at the tips drop off by themselves
+      if (c.phase === 'peel' && !c.auto && c.time > c.next + 0.12) {
+        const left = seeds.map((_, i) => i).filter((i) => !c.fly[i]);
+        if (left.length <= 4 && left.every((i) => Math.abs(seeds[i].y) > 0.5)) {
+          pull(left[0]);
+          c.next = c.time;
+        }
+      }
+
+      // Nothing left to do on this side: roll the egg to where there is.
+      if (c.phase !== 'done') {
+        let best = null;
+        // the tips of the egg can be reached from any side, so they only count when nothing else is left
+        const reach = c.phase === 'peel' ? 0.5 : TIP;
+        const middle = seeds.some((seed, i) => Math.abs(seed.y) < reach && wants(i));
+        for (let i = 0; i < N; i++) {
+          if (!wants(i) || (middle && Math.abs(seeds[i].y) >= reach)) continue;
+          const away = wrap(Math.atan2(seeds[i].x, seeds[i].z) + c.rollTo);
+          if (best === null || Math.abs(away) < Math.abs(best)) best = away;
+        }
+        if (best !== null && Math.abs(best) > 0.6) c.rollTo -= best + Math.sign(best) * 0.3;
+      }
+      c.roll += (c.rollTo - c.roll) * (still ? 1 : 1 - Math.exp(-dt * 6));
+      c.bump *= Math.exp(-dt * 13);
+
+      egg.current.position.copy(e.pos);
+      egg.current.position.y -= c.bump * 0.018;
+      egg.current.quaternion.setFromEuler(new THREE.Euler(-1.55, 0, Math.sin(c.time * 46) * c.bump * 0.05));
+      egg.current.scale.set(1 + c.bump * 0.035, 1 + c.bump * 0.02, 1 - c.bump * 0.06);
+      roller.current.rotation.y = c.roll;
+      egg.current.updateMatrixWorld();
+    }
+
+    for (let i = 0; i < N; i++) {
+      const k = THREE.MathUtils.clamp((c.time - c.crackAt[i]) / 0.07, 0, 1);
+      uniforms.cracked.value[i] = k;
+    }
+
+    // --- pieces in the air and on the plate ---
+    const showing = ['peel', 'open', 'result'].includes(game.step);
+    for (let i = 0; i < N; i++) {
+      const mesh = shards.current[i];
+      const f = c.fly[i];
+      mesh.visible = Boolean(f && showing);
+      if (!f || !showing || f.settled) continue;
+      f.t = Math.min(1, f.t + dt / FLIGHT);
+      mesh.position.lerpVectors(f.from, f.to, f.t);
+      mesh.position.y += Math.sin(Math.PI * Math.min(1, f.t * 1.04)) * f.high;
+      mesh.quaternion.slerpQuaternions(f.q, f.flat, Math.min(1, f.t * 1.15));
+      mesh.quaternion.premultiply(c.spin.setFromAxisAngle(f.axis, f.turns * (1 - f.t) * f.t * 2.4));
+      if (f.t === 1) f.settled = true;
+    }
+  });
+
+  const at = (ev) => {
+    const local = roller.current.worldToLocal(ev.point.clone());
+    return directionOf(local);
+  };
+  const swipe = (ev) => {
+    const d = at(ev);
+    // fill in between two pointer positions, so a quick swipe doesn't skip pieces
+    const steps = c.last ? 4 : 1;
+    for (let k = 1; k <= steps; k++) {
+      const p = c.last ? c.last.clone().lerp(d, k / steps).normalize() : d;
+      if (c.time < c.next) break;
+      let i = nearest(p).a;
+      if (c.fly[i]) {
+        // already bare here: take the closest piece that's within a finger's reach
+        i = -1;
+        seeds.forEach((seed, n) => {
+          if (!c.fly[n] && seed.angleTo(p) < 0.62 && (i < 0 || seed.angleTo(p) < seeds[i].angleTo(p))) i = n;
+        });
+      }
+      if (i >= 0) {
+        pull(i);
+        c.next = c.time + 0.045;
+      }
+    }
+    c.last = d;
+  };
+
+  return (
+    <>
+      <group ref={egg} visible={false}>
+        <group ref={roller}>
+          <mesh geometry={whole} material={bareEgg} scale={BARE} receiveShadow />
+          <mesh geometry={whole} material={shell} castShadow receiveShadow />
+          <mesh
+            geometry={hit}
+            visible={false}
+            onPointerDown={(ev) => {
+              if (!egg.current.visible || game.moving || c.auto) return;
+              ev.stopPropagation();
+              c.last = null;
+              if (c.phase === 'crack') crack(at(ev));
+              else swipe(ev);
+            }}
+            onPointerMove={(ev) => {
+              if (!egg.current.visible || c.phase !== 'peel' || c.auto) return;
+              if (ev.buttons) swipe(ev);
+              else c.last = null;
+            }}
+            onPointerOut={() => (c.last = null)}
+          />
+        </group>
+      </group>
+      {pieces.map((piece, i) => (
+        <mesh key={i} ref={(o) => (shards.current[i] = o)} geometry={piece.geometry} material={piece.material} visible={false} castShadow receiveShadow />
+      ))}
+    </>
+  );
+}

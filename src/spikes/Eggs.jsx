@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BOWL, FLOOR_Y, PLATE, POT_H, POT_Y, SURFACE_Y } from './dims.js';
+import { BARE_SCALE, bareEgg } from './Peel.jsx';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
 import { HEAT_STOPS, THERMAL, withThermal } from './thermal.js';
 import { createEgg, heat, judge, ringCount, formatClock, YOLK_FRACTION, ICE_F, ICE_SECONDS, LAB_SPEED } from '../data/eggheat.js';
@@ -16,6 +17,7 @@ const LIE = 0.76 * SCALE; // center height when lying on its side
 const WATER_TOP = POT_Y + SURFACE_Y;
 const WATER_BED = POT_Y + FLOOR_Y + LIE - 0.008;
 const CLEAR = POT_Y + POT_H + 0.42; // how high a held egg floats over the pot
+const PLATED = ['peel', 'open'];
 const IN_BOWL = [BOWL[0], 0.52, BOWL[2]];
 const ON_PLATE = [PLATE[0], 0.3, PLATE[2]];
 const ICE_TIME = 4.2; // real seconds for the 90-second ice bath
@@ -144,12 +146,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const egg = createEgg('large');
       const inPot = i < (start.eggs || 0);
       if (inPot && start.cook) heat(egg, start.cook, 212);
-      const chilling = inPot && ['ice', 'open'].includes(game.step);
-      const plated = chilling && game.step === 'open';
+      const chilling = inPot && ['ice', ...PLATED].includes(game.step);
+      const plated = chilling && PLATED.includes(game.step);
       const liftF = egg.T[0];
       if (plated) heat(egg, ICE_SECONDS, ICE_F);
       return {
-        i, liftF, split: 0,
+        i, liftF, split: 0, peeled: game.step === 'open',
         state: plated ? 'plated' : chilling ? 'cooling' : inPot ? 'water' : 'home',
         pos: chilling ? new THREE.Vector3(...(plated ? ON_PLATE : IN_BOWL)) : inPot ? new THREE.Vector3(SPOTS[i][0], WATER_BED, SPOTS[i][1]) : new THREE.Vector3(x, LIE, z),
         vel: new THREE.Vector3(),
@@ -171,7 +173,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'light', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, split: 0, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [] });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [] });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -212,6 +214,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       e.autoSplit = true;
     };
     game.reset = () => {
+      game.peel?.reset();
       game.focus = -1;
       for (const e of game.eggs) {
         fresh(e);
@@ -394,7 +397,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (part > 0) heat(e.egg, part * ICE_SECONDS, ICE_F);
         pos.y = IN_BOWL[1] + Math.sin(t * 2.2) * 0.025 * (1 - e.u);
         if (e.u >= 1 && !game.moving) e.state = 'ready';
-      } else if (e.state === 'ready' && game.step === 'open') {
+      } else if (e.state === 'ready' && game.step === 'peel') {
         fly(e, 'toPlate', ON_PLATE);
       } else if (e.state === 'plated') {
         if (e.autoSplit) e.split = Math.min(1, e.split + (still ? 1 : dt * 1.8));
@@ -431,8 +434,14 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const onPlate = open || e.state === 'plated';
       const sliced = onPlate || (inside && e.state === 'water');
       wholes.current[e.i].visible = !sliced;
-      cuts.current[e.i].visible = sliced;
-      others.current[e.i].visible = onPlate;
+      // while it's being peeled, Peel.jsx draws it; after that the halves are bare egg white
+      const peeling = e.state === 'plated' && !e.peeled && game.step === 'peel';
+      cuts.current[e.i].visible = sliced && !peeling;
+      others.current[e.i].visible = onPlate && !peeling;
+      for (const half of [cuts.current[e.i], others.current[e.i]]) {
+        half.children[0].material = e.peeled ? bareEgg : shells[e.i];
+        half.scale.setScalar(e.peeled ? BARE_SCALE : 1);
+      }
       g.position.copy(pos);
       e.pop = Math.min(1, e.pop + dt * 2.2);
       const spring = 1 + Math.sin(e.pop * 9) * Math.exp(-e.pop * 5) * 0.35 * (open ? 1 : 0);

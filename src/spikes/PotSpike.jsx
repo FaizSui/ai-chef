@@ -13,6 +13,7 @@ import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
 import { Director, Pointers } from './Director.jsx';
 import { Table } from './Table.jsx';
 import { Jug } from './Jug.jsx';
+import { Peel } from './Peel.jsx';
 import { Stove, Thermometer } from './Stove.jsx';
 import { createAudio } from './audio.js';
 import { CUT, GlassPot, useViews } from './GlassPot.jsx';
@@ -163,7 +164,7 @@ export default function PotSpike() {
     setAbove(false);
     if (id === 'watch' || id === 'lift') showHeat(true);
     if (id === 'ice') setGraph(false);
-    if (id === 'ice' || id === 'open') showHeat(false); // back to real color for the reveal
+    if (['ice', 'peel', 'open'].includes(id)) showHeat(false); // back to real color for the reveal
   };
   // Every step change runs in this order: words out, camera move, new words in.
   const travel = (id, onTheWay) => {
@@ -187,7 +188,7 @@ export default function PotSpike() {
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { lift: 0, open: 0, watch: 1050 }[step.id] ?? 600
+      { lift: 0, open: 0, watch: 1050, peel: 900 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -674,7 +675,7 @@ function Scene({ heatRef, game, tags, onEgg, onHeat, tick }) {
       <StudioLights />
       <PageShadow />
       <Table game={game} />
-      <group visible={!['open', 'result'].includes(game.step)}>
+      <group visible={!['peel', 'open', 'result'].includes(game.step)}>
         <Stove game={game} heatRef={heatRef} onHeat={onHeat} />
       </group>
       <group position={[0, STOVE_H, 0]}>
@@ -682,6 +683,7 @@ function Scene({ heatRef, game, tags, onEgg, onHeat, tick }) {
       </group>
       <Thermometer game={game} />
       <Jug game={game} />
+      <Peel game={game} />
       <Sparks game={game} />
       <Eggs game={game} tags={tags} onEgg={onEgg} start={START} />
       <group position={[0, POT_Y, 0]}>

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
 // The shape and shell shared by every egg. Long axis is y.
-export function makeEggGeometry(scale = 0.32, from = 0, sweep = Math.PI * 2) {
+export function makeEggGeometry(scale = 0.32, from = 0, sweep = Math.PI * 2, rings = 40, around = 64) {
   const pts = [];
-  for (let k = 0; k <= 40; k++) {
-    const v = k / 40;
+  for (let k = 0; k <= rings; k++) {
+    const v = k / rings;
     const y = -Math.cos(v * Math.PI);
     pts.push(new THREE.Vector2(Math.sin(v * Math.PI) * (1 - 0.14 * y) * 0.76, y));
   }
-  const g = new THREE.LatheGeometry(pts, 64, from, sweep);
+  const g = new THREE.LatheGeometry(pts, around, from, sweep);
   g.scale(scale, scale, scale);
   return g;
 }
