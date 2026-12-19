@@ -108,6 +108,7 @@ export default function PotSpike() {
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
   const [moving, setMoving] = useState(false);
+  const [leaving, setLeaving] = useState(false); // the words fade out just before the camera goes
   const [goal, setGoal] = useState('jammy');
   const [records, setRecords] = useState({});
   const [result, setResult] = useState(null);
@@ -150,6 +151,10 @@ export default function PotSpike() {
   const goTo = (id) => {
     const next = at(id);
     setDone(false);
+    // Already moving on the very first frame, so the next step's words can't flash up early.
+    setLeaving(false);
+    setMoving(true);
+    game.moving = true;
     setIndex(next);
     game.step = id;
     game.heatPointer = null;
@@ -159,6 +164,15 @@ export default function PotSpike() {
     if (id === 'watch' || id === 'lift') showHeat(true);
     if (id === 'ice') setGraph(false);
     if (id === 'ice' || id === 'open') showHeat(false); // back to real color for the reveal
+  };
+  // Every step change runs in this order: words out, camera move, new words in.
+  const travel = (id, onTheWay) => {
+    if (leaving) return;
+    setLeaving(true);
+    setTimeout(() => {
+      onTheWay?.();
+      goTo(id);
+    }, 240); // matches the fade in styles.css
   };
   game.step = step.id;
   game.target = GOALS[goal];
@@ -171,9 +185,9 @@ export default function PotSpike() {
       () => {
         let next = STEPS[index + 1];
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
-        goTo(next.id);
+        travel(next.id);
       },
-      { lift: 200, open: 150, watch: 1050 }[step.id] ?? 650
+      { lift: 0, open: 0, watch: 1050 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -233,12 +247,13 @@ export default function PotSpike() {
   }, [step.id, moving, done]);
   const again = (kind) => {
     game.audio.press();
-    setGoal(kind);
-    game.replay = true;
-    setResult(null);
-    game.reset();
-    if (heat < 0.45) setHeat(0.6);
-    goTo('egg');
+    travel('egg', () => {
+      setGoal(kind);
+      game.replay = true;
+      setResult(null);
+      game.reset();
+      if (heat < 0.45) setHeat(0.6);
+    });
   };
 
   const level = heat < 0.06 ? 'Off' : heat < 0.43 ? 'Simmer' : heat < 0.8 ? 'Boil' : 'Rolling boil';
@@ -247,7 +262,7 @@ export default function PotSpike() {
 
   return (
     <main
-      className={`sim-page at-${step.id} ${ready ? 'is-ready' : ''} ${thermal ? 'is-thermal' : ''} ${moving ? 'is-moving' : ''}`}
+      className={`sim-page at-${step.id} ${ready ? 'is-ready' : ''} ${thermal ? 'is-thermal' : ''} ${moving ? 'is-moving' : ''} ${leaving ? 'is-leaving' : ''}`}
       onPointerMove={(e) => {
         game.pointer.x = e.clientX;
         game.pointer.y = e.clientY;
@@ -341,16 +356,16 @@ export default function PotSpike() {
       {step.id === 'start' && (
         <div className="sim-start">
           <p>Cook an egg with a firm white and a runny yolk, and see the heat move through it.</p>
-          <button type="button" className="sim-action" onClick={() => (game.audio.press(), goTo('pour'))}>
+          <button type="button" className="sim-action" onClick={() => (game.audio.press(), travel('pour'))}>
             Start cooking
           </button>
         </div>
       )}
 
       {playing && (
-        <section className={`sim-say ${done ? 'is-done' : ''}`} key={step.id} aria-live="polite">
+        <section className={`sim-say ${done && step.cheer ? 'is-done' : ''}`} key={step.id} aria-live="polite">
           <div>
-            <h2>{done ? (step.cheer ?? 'Done!') : say}</h2>
+            <h2>{done && step.cheer ? step.cheer : say}</h2>
             <p>{step.why}</p>
           </div>
           {step.button && (

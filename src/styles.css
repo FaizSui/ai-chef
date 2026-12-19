@@ -1476,8 +1476,7 @@ button.button:disabled {
   border-radius: 22px;
   background: #182125;
   box-shadow: 0 6px 0 #0c1214;
-  animation: sim-card-in 0.6s var(--in);
-  transition: opacity 0.3s ease, transform 0.5s ease;
+  animation: sim-card-in 0.6s 0.3s var(--in) backwards;
 }
 
 @keyframes sim-fade-in {
@@ -1493,17 +1492,26 @@ button.button:disabled {
   }
 }
 
-.is-moving .sim-card,
-.is-moving .sim-side,
-.is-moving .sim-views,
-.is-moving .sim-say {
-  opacity: 0;
-  pointer-events: none;
+/* Changing steps: words fade out, the camera moves, new words fade in once the
+   film bars have cleared. Nothing may animate in while the camera is moving. */
+.sim-card,
+.sim-side,
+.sim-views,
+.sim-say,
+.sim-start,
+.sim-big {
+  transition: opacity 0.35s ease 0.3s;
 }
 
-.is-moving .sim-card {
+.is-leaving :is(.sim-card, .sim-side, .sim-views, .sim-say, .sim-start, .sim-big),
+.is-moving :is(.sim-card, .sim-side, .sim-views, .sim-say, .sim-start, .sim-big) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.is-moving :is(.sim-card, .sim-say) {
   animation: none;
-  transform: translateX(-24px);
 }
 
 .sim-card-count {
@@ -1693,7 +1701,7 @@ button.button:disabled {
   right: 0;
   height: 9svh;
   background: #050d0f;
-  transition: transform 0.7s cubic-bezier(0.5, 0, 0.2, 1);
+  transition: transform 0.45s cubic-bezier(0.5, 0, 0.2, 1);
 }
 
 .sim-bars::before {
@@ -1802,7 +1810,6 @@ button.button:disabled {
   gap: 14px;
   width: 18.5rem;
   pointer-events: none;
-  transition: opacity 0.3s ease;
 }
 
 /* the monitor belongs to the two steps where you're reading the egg */
@@ -1931,8 +1938,7 @@ button.button:disabled {
   background: #182125;
   box-shadow: 0 6px 0 #0c1214;
   transform: translateX(-50%);
-  animation: sim-fade-in 0.5s ease;
-  transition: opacity 0.3s ease;
+  animation: sim-fade-in 0.35s ease 0.3s backwards;
 }
 
 .sim-say h2 {
@@ -1997,7 +2003,6 @@ button.button:disabled {
   right: max(24px, 3vw);
   display: flex;
   gap: 10px;
-  transition: opacity 0.3s ease;
 }
 
 .sim-page .sim-views button {
@@ -2213,10 +2218,6 @@ button.button:disabled {
     width: auto;
     padding: 12px 16px 14px;
     animation-name: sim-fade-in; /* no sliding: a moving card would drag its fixed button along */
-  }
-
-  .is-moving .sim-card {
-    transform: none;
   }
 
   .sim-card h2 {
