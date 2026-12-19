@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { freshBoil, mood, steady, stepBoil } from '../src/spikes/boil.js';
+
+// Plays the boiling step with a given hand on the knob. `think(game, t, knob)` returns the knob.
+function play(think, { fps = 60, limit = 40, start = 1 } = {}) {
+  const g = { step: 'boil', moving: false, waterF: 75, boil: { current: 0 }, pot: freshBoil(), spill() {} };
+  let knob = start;
+  let t = 0;
+  while (g.pot.hold < 1 && t < limit) {
+    knob = Math.max(0, Math.min(1, think(g, t, knob)));
+    stepBoil(g, knob, 1 / fps);
+    t += 1 / fps;
+  }
+  return { t, won: g.pot.hold >= 1, spills: g.pot.spills, waterF: g.waterF, knob };
+}
+
+// A person: notices a change late, then turns the knob at a human speed.
+function person(delay, speed = 0.9) {
+  const seen = [];
+  return (g, t, knob) => {
+    seen.push([t, mood(g)]);
+    const then = seen.findLast(([s]) => s <= t - delay)?.[1] ?? 'heating';
+    if (then === 'wild') return knob - speed / 60;
+    if (then === 'calm') return knob + (speed * 0.5) / 60;
+    return knob;
+  };
+}
+
+test('the helper button wins without spilling, at any frame rate', () => {
+  for (const fps of [30, 60, 120]) {
+    const r = play((g) => steady(g), { fps });
+    assert.ok(r.won && r.spills === 0 && r.t < 12, JSON.stringify(r));
+  }
+});
+
+test('people with quick and slow reactions all win in reasonable time', () => {
+  for (const delay of [0.2, 0.5, 0.9]) {
+    for (const speed of [0.3, 0.6, 1]) {
+      const r = play(person(delay, speed));
+      assert.ok(r.won && r.t < 20, `${delay}s late, speed ${speed}: ${JSON.stringify(r)}`);
+    }
+  }
+});
+
+test('turning it off by mistake can always be recovered', () => {
+  const careful = person(0.4);
+  const r = play((g, t, knob) => (t > 6 && t < 9 ? 0 : careful(g, t, knob)), { limit: 60 });
+  assert.ok(r.won && r.t < 30, JSON.stringify(r));
+});
+
+test('leaving it on High never wins and keeps spitting', () => {
+  const r = play(() => 1, { limit: 20 });
+  assert.ok(!r.won && r.spills > 10, JSON.stringify(r));
+});
+
+test('a knob left alone goes from gentle to wild as the pot soaks up heat', () => {
+  const r = play((g) => (g.waterF < 203 ? 1 : 0.62), { limit: 20 });
+  const moods = [];
+  play((g) => {
+    g.pot.hold = 0; // keep going past the win
+    if (g.pot.boiled) moods.push(mood(g));
+    return g.waterF < 203 ? 1 : 0.62;
+  }, { limit: 25 });
+  assert.ok(moods.includes('gentle'));
+  assert.equal(moods.at(-1), 'wild');
+  if (process.env.SHOW) {
+    console.log('0.62 left alone', JSON.stringify(r));
+    for (const d of [0.2, 0.5, 0.9]) for (const v of [0.3, 0.6, 1]) console.log(d, v, JSON.stringify(play(person(d, v))));
+  }
+});
+
+test('the water never passes 212°F', () => {
+  assert.ok(play(() => 1, { limit: 20 }).waterF <= 212);
+});

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 export const THERMAL = { value: 0 }; // 0 = normal view, 1 = thermal (eased)
 export const WATER_F = { value: 212 };
-export const FLAME = { time: { value: 0 }, heat: { value: 0.75 } }; // the burner
+export const FLAME = { time: { value: 0 }, heat: { value: 0.75 }, sputter: { value: 0 } }; // the burner
 export const ROOM_F = 70;
 
 export const HEAT_STOPS = ['#1d2496', '#6f27bd', '#cc367f', '#ff8a2b', '#ffe873']; // 40°F to 212°F

@@ -177,7 +177,7 @@ export function Stove({ game, heatRef, onHeat }) {
 
 const LOW = 60; // °F at the bottom of the thermometer's scale
 const HIGH = 230;
-const TUBE = 0.92; // length of the scale
+const TUBE = 0.95; // length of the scale
 
 function drawScale(ctx) {
   ctx.fillStyle = '#fff4de';

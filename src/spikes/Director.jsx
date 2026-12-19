@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { GENTLE, mood } from './boil.js';
 import { POT_Y, SURFACE_Y } from './dims.js';
 
 // The camera operator. Each step has a shot; changing steps flies between them in
@@ -63,6 +64,27 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
   return null;
 }
 
+/** The bubble gauge, pinned to the front of the pot while you're keeping it gentle. */
+export function BoilGauge({ game, el }) {
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    const box = el.current;
+    if (!box) return;
+    const on = game.step === 'boil' && !game.moving && game.waterF > 150;
+    box.classList.toggle('is-shown', on);
+    if (!on) return;
+    v.set(0, POT_Y + 0.5, 1.15).project(camera);
+    box.style.transform = `translate(-50%, -50%) translate(${((v.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.y * 0.5) * size.height).toFixed(1)}px)`;
+    const part = (n) => `${Math.min(100, Math.max(0, (n / 1.05) * 100)).toFixed(1)}%`;
+    box.style.setProperty('--lo', part(GENTLE[0]));
+    box.style.setProperty('--hi', part(GENTLE[1]));
+    box.style.setProperty('--at', part(game.boil.current));
+    box.style.setProperty('--hold', game.pot.hold.toFixed(3));
+    box.dataset.mood = mood(game);
+  });
+  return null;
+}
+
 /** Draws the "drag this there" arrow and the "tap here" ring over the scene. */
 export function Pointers({ game, kind, svg }) {
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3() }), []);
@@ -83,7 +105,7 @@ export function Pointers({ game, kind, svg }) {
       const [ex] = px(v.b.copy(game.knobPos).setX(0.76));
       const r = Math.abs(ex - cx);
       const p = (deg) => `${cx + Math.cos((deg * Math.PI) / 180) * r} ${cy + Math.sin((deg * Math.PI) / 180) * r * 0.86}`;
-      path.setAttribute('d', `M${p(-215)}A${r} ${r * 0.86} 0 0 1 ${p(-58)}`);
+      path.setAttribute('d', `M${p(-215)}A${r} ${r * 0.86} 0 1 1 ${p(32)}`);
       return;
     }
     if (kind === 'jug') {

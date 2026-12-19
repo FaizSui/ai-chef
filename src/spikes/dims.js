@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { freshBoil } from './boil.js';
 
 // Sizes shared by the pot, the water and the eggs. 1 unit is about 12 cm.
 export const R_IN = 1; // inner radius of the pot
@@ -33,6 +34,9 @@ export function createGame() {
     jug: null, // set by Jug
     knobPos: new Vector3(), // set by Stove, for the arrow
     turning: false, // someone is holding the knob
+    pot: freshBoil(), // the state of the boiling game, see boil.js
+    spill: () => {}, // set by Boil: water jumps over the rim
+    autoBoil: false, // "Boil it for me" is holding the knob
     boil: { current: 0 }, // how hard the water is boiling, 0 to 1
     eggs: [],
     focus: -1, // which egg the clock and the monitor follow

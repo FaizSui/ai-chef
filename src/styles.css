@@ -2122,6 +2122,91 @@ button.button:disabled {
   font-weight: 750;
 }
 
+/* beside the thermometer, not behind it */
+@media (min-width: 821px) and (min-aspect-ratio: 11/10) {
+  .at-boil .sim-big {
+    left: 13vw;
+    font-size: min(9.5vw, 19svh);
+  }
+}
+
+/* the bubble gauge on the front of the pot */
+.sim-boil {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: clamp(190px, 21vw, 250px);
+  padding: 13px 14px 8px;
+  border-radius: 14px;
+  background: rgba(10, 22, 26, 0.88);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.sim-boil.is-shown {
+  opacity: 1;
+}
+
+/* the bar: the gentle part fills with yellow as you hold it there */
+.sim-boil > i {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #4d6a78 var(--lo), #f3e6cb var(--lo) var(--hi), #c8401e var(--hi));
+}
+
+.sim-boil > i::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--lo);
+  width: calc((var(--hi) - var(--lo)) * var(--hold));
+  background: var(--yolk);
+}
+
+.sim-boil > b {
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  width: calc(100% - 28px);
+  height: 24px;
+  pointer-events: none;
+}
+
+.sim-boil > b::after {
+  content: '';
+  position: absolute;
+  left: var(--at);
+  width: 8px;
+  height: 24px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 2px #0b1719;
+  transform: translateX(-50%);
+}
+
+.sim-boil p {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 7px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.2;
+  color: rgba(251, 241, 224, 0.75);
+}
+
+.sim-boil[data-mood='gentle'] span:nth-child(2),
+.sim-boil[data-mood='calm'] span:nth-child(1),
+.sim-boil[data-mood='wild'] span:nth-child(3) {
+  color: #fff;
+}
+
 .at-lift .sim-aim {
   position: relative;
   width: 150px;
