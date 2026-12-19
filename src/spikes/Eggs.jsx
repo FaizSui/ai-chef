@@ -166,7 +166,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'light', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), time: 0, result: null, pop: 1, log: [] });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, time: 0, result: null, pop: 1, log: [] });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -210,7 +210,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         e.pos.set(x, LIE, z);
       }
     };
-    const release = () => {
+    const release = (ev) => {
+      if (game.heatPointer === ev.pointerId || ev.type === 'blur') game.heatPointer = null;
       const e = game.eggs.find((o) => o.state === 'held');
       if (!e) return;
       gl.domElement.style.cursor = '';
@@ -225,9 +226,11 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         e.vel.set(e.vel.x * 0.15, Math.min(0, e.vel.y * 0.2), 0);
       } else fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
     };
+    window.addEventListener('blur', release);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     return () => {
+      window.removeEventListener('blur', release);
       window.removeEventListener('pointerup', release);
       window.removeEventListener('pointercancel', release);
     };
@@ -235,6 +238,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
 
   const grab = (i) => (ev) => {
     const e = game.eggs[i];
+    if (game.step === 'watch' && !game.moving && e.state === 'water' && !game.autoHeat && game.heatPointer === null) {
+      ev.stopPropagation();
+      gl.domElement.setPointerCapture(ev.pointerId);
+      game.heatPointer = ev.pointerId;
+      game.audio?.press();
+      return;
+    }
     if (game.step === 'open' && e.state === 'ready') {
       ev.stopPropagation();
       game.audio?.press();
@@ -317,8 +327,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         }
         const passed = dt * LAB_SPEED * game.rate;
         if (passed > 0) heat(e.egg, passed, game.waterF);
+        if (Math.floor(e.time / 60) !== Math.floor((e.time + passed) / 60)) game.audio?.tick();
         e.time += passed;
-        if (passed > 0 && (!e.log.length || e.time - e.log[e.log.length - 1][0] > 4)) e.log.push([e.time, e.egg.T[YOLK_EDGE + 1], e.egg.T[0]]);
+        e.white = e.egg.T[YOLK_EDGE + 1];
+        const last = e.log.at(-1);
+        if (passed > 0 && (!last || e.time - last[0] > 4 || (e.white >= 160 && last[1] < 160))) {
+          e.log.push([e.time, e.white, e.egg.T[0]]);
+        }
       } else if (e.path) {
         e.u = Math.min(1, e.u + dt / (e.state === 'tossed' ? 0.75 : e.state === 'toBowl' ? 1.9 : 1.15));
         const k = e.u * e.u * (3 - 2 * e.u);
@@ -409,7 +424,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           tag.firstChild.textContent = e.state === 'cooling' ? `Cooling ${Math.round(e.u * 100)}%` : `${Math.round(e.egg.T[0])}°F in the middle`;
-          tag.lastChild.textContent = '';
+          tag.lastChild.textContent = game.step === 'watch' ? `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}` : '';
         }
       }
     }

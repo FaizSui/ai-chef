@@ -2074,6 +2074,11 @@ button.button:disabled {
   font-weight: 750;
 }
 
+.sim-tags span {
+  color: var(--yolk);
+  font-weight: 700;
+}
+
 .sim-tags span:empty {
   display: none;
 }
@@ -2201,7 +2206,7 @@ button.button:disabled {
   }
 
   .at-watch .sim-side {
-    bottom: 160px;
+    bottom: 211px;
   }
 
   .sim-scale {

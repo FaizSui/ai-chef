@@ -115,7 +115,7 @@ Every science claim on the site, with how sure we are. Every item that was marke
 | One jug fills the whole pot. | Cartoon | The pot holds about four times what the jug does. |
 | A filling pot rings at a higher and higher pitch. | OK | The air space above the water gets shorter. Heard, not explained on the page. |
 | Lower heat holds the water below boiling (about 155 to 210°F). | Illustrative | Real simmering water is about 185 to 205°F. The exact link between the slider and the temperature is made up, and it warms and cools faster than real life. |
-| Egg time runs about 6 to 36 times faster than real life, and pauses while the camera moves and while you read step 5. | Illustrative | It slows near the moment to take the egg out, so there is time to react. The big clock always shows egg time. |
+| Egg time runs up to 72 times faster than real life, and pauses while the camera moves and while you read step 5 or release the egg in step 6. | Illustrative | It slows near the moment to take the egg out, so there is time to react. The big clock always shows egg time. |
 | Thermal view: water, steam and everything inside the egg show modeled temperatures. | OK | Egg layers come from the conduction model; water from the burner model above. |
 | Thermal view: the pot's rim, handles, base and the burner. | Illustrative | Believable values (handles about 100°F, burner up to about 430°F), not calculated. |
 | The probe says the gas flame is "Over 2,000°F." | OK | Natural gas burns in air at up to about 3,500°F; the parts of a stove flame you see are well above 2,000°F. |

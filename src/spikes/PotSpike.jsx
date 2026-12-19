@@ -112,6 +112,7 @@ export default function PotSpike() {
   const [result, setResult] = useState(null);
   const [say, setSay] = useState('');
   const [thermal, setThermal] = useState(FIRST > at('thermal'));
+  const [graph, setGraph] = useState(false);
   const [above, setAbove] = useState(params.get('above') === '1');
   const game = useMemo(() => {
     const g = createGame();
@@ -149,9 +150,12 @@ export default function PotSpike() {
     setDone(false);
     setIndex(next);
     game.step = id;
+    game.heatPointer = null;
+    game.autoHeat = false;
     game.aboveTarget = 0;
     setAbove(false);
-    if (id === 'watch') showHeat(true);
+    if (id === 'watch' || id === 'lift') showHeat(true);
+    if (id === 'ice') setGraph(false);
     if (id === 'ice') showHeat(false); // back to real color for the reveal
   };
   game.step = step.id;
@@ -166,7 +170,7 @@ export default function PotSpike() {
         if (next.id === 'thermal' && result) next = STEPS[index + 2]; // already learned it last time
         goTo(next.id);
       },
-      { pour: 1300, light: 1500, lift: 350, open: 250, egg: 1500, thermal: 1300 }[step.id] ?? 1000
+      { lift: 200, open: 150, watch: 1050 }[step.id] ?? 650
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -323,7 +327,7 @@ export default function PotSpike() {
             <p>{step.why}</p>
           </div>
           {step.button && (
-            <button type="button" className="sim-action" disabled={moving || done} onClick={() => (game.audio.press(), step.press(game))}>
+            <button type="button" className="sim-action" disabled={moving || done || (step.id === 'watch' && game.autoHeat)} onClick={() => (game.audio.press(), step.press(game))}>
               {step.button}
             </button>
           )}
@@ -353,7 +357,7 @@ export default function PotSpike() {
       )}
 
       <aside className="sim-side">
-        <Monitor game={game} />
+        {graph && step.big === 'clock' && <Monitor game={game} />}
         <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
           <span>40°F</span>
           <i />
@@ -369,6 +373,9 @@ export default function PotSpike() {
       )}
       {playing && index >= at('thermal') && (
         <div className="sim-views">
+          {step.big === 'clock' && (
+            <button type="button" aria-pressed={graph} onClick={() => setGraph(!graph)}>Graph</button>
+          )}
           <button
             type="button"
             className={`sim-thermal ${step.spotlight === 'thermal' && !done ? 'is-spotlit' : ''}`}

@@ -6,7 +6,7 @@ import { POT_Y, SURFACE_Y } from './dims.js';
 // The camera operator. Each step has a shot; changing steps flies between them in
 // one smooth arc that pulls back in the middle, the way a crane shot does.
 
-const MOVE = 2.1; // seconds
+const MOVE = 1.15; // seconds
 const ease = (k) => k * k * k * (k * (k * 6 - 15) + 10);
 
 export function Director({ game, shot: base, cut, onReady, onMove }) {
@@ -99,7 +99,7 @@ export function Pointers({ game, kind, svg }) {
       return;
     }
     const egg = kind === 'egg' ? game.eggs.find((e) => e.state === 'home') : game.eggs[game.focus];
-    const busy = game.moving || game.eggs.some((e) => e.state === 'held' || e.path);
+    const busy = game.moving || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
     el.classList.toggle('is-shown', Boolean(kind && egg && !busy));
     if (!kind || !egg || busy) return;
     const a = px(v.a.copy(egg.pos));

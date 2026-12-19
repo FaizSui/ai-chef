@@ -22,7 +22,7 @@ export function judgeFor(goal, result) {
 }
 
 const focus = (g) => g.eggs[g.focus];
-const COLD = 'The water is cooling off. Turn the knob back up to Boil.';
+const COLD = 'Turn the knob back to Boil.';
 
 // shot: yaw and lift are angles (radians), r is distance, at is what it looks at,
 // side slides the picture sideways (share of the width) to make room for the card.
@@ -57,9 +57,12 @@ export const STEPS = [
     shot: { yaw: 0.2, lift: 0.34, r: 6.6, at: [0, 1.2, 0] }, spotlight: 'thermal', done: (g) => g.lookTarget === 1,
   },
   {
-    id: 'watch', title: 'Watch the heat move in', say: (g) => (g.waterF < 170 ? COLD : 'Wait until the white says Firm.'),
-    why: 'Heat soaks in from the shell, one layer at a time, so the middle is always last.',
-    shot: { yaw: 0.06, lift: 0.17, r: 5.7, at: [0, 1.25, 0], side: -0.04, tall: { r: 5.8, up: 0.07, at: [0, 1.15, 0] } }, big: 'clock', rate: () => 0.75, done: (g) => focus(g)?.log.at(-1)?.[1] >= 160.5,
+    id: 'watch', title: 'Heat the egg', arrow: 'tap',
+    say: (g) => g.waterF < 210 ? COLD : g.autoHeat ? 'Watch the white heat up first.' : g.heatPointer !== null ? 'Let go to pause time.' : 'Hold the egg to speed up time.',
+    button: 'Heat for me', press: (g) => { g.autoHeat = true; },
+    cheer: 'Firm white, cooler middle!',
+    why: 'Heat moves in from the shell. The middle warms up last.',
+    shot: { yaw: 0.06, lift: 0.17, r: 5.7, at: [0, 1.25, 0], side: -0.04, tall: { r: 5.8, up: 0.07, at: [0, 1.15, 0] } }, big: 'clock', rate: (g) => g.waterF >= 210 && (g.autoHeat || g.heatPointer !== null) ? 1.8 : 0, done: (g) => focus(g)?.white >= 160,
   },
   {
     id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 170 ? COLD : GOALS[goal].take), button: 'Take it out', press: (g) => g.lift(),
