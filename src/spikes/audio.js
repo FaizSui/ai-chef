@@ -140,6 +140,7 @@ export function createAudio() {
         burst(t + 0.018, 'bandpass', 1900 * pitch, 900, 0.035, 0.5, 1.6);
         tone(t + 0.4 + Math.random() * 0.12, 2900 * pitch, 2500 * pitch, 0.03, 0.05); // landing on the plate
       })(),
+    clean: play((t) => [784, 1175, 1568].forEach((f, i) => tone(t + 0.2 + i * 0.07, f, f, 0.3, 0.2, 'triangle'))),
     tick: play((t) => burst(t, 'bandpass', 3200, 1800, 0.018, 0.7, 2)),
     press: play((t) => {
       tone(t, 300, 190, 0.06, 0.34, 'triangle');

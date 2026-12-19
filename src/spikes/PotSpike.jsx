@@ -188,7 +188,7 @@ export default function PotSpike() {
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { lift: 0, open: 0, watch: 1050, peel: 900 }[step.id] ?? 600
+      { lift: 0, open: 0, watch: 1050, peel: 450 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
