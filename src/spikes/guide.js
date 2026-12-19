@@ -89,7 +89,7 @@ export const STEPS = [
   },
   {
     id: 'peel', title: 'Peel the egg', cheer: 'All clean!',
-    say: (g) => (g.peel?.phase === 'crack' ? 'Tap the egg to crack it all over.' : 'Swipe across the egg to peel it.'),
+    say: (g) => (g.peel?.phase === 'crack' ? ['Tap the egg 3 times to crack it.', 'Two more taps.', 'One more tap!', 'Cracked!'][Math.min(3, g.peel.taps)] : 'Swipe to peel. Drag to turn the egg.'),
     button: 'Peel it for me', press: (g) => g.peelForMe(),
     why: 'Hot water set the white before it could stick to the shell.',
     shot: { yaw: 0.02, lift: 1.02, r: 2.25, at: [2.5, 0.3, 3.2], tall: { r: 2.5, up: 0.08 } }, arrow: 'tap', done: (g) => Boolean(focus(g)?.peeled),

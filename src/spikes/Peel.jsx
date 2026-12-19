@@ -1,6 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { PLATE } from './dims.js';
 import { makeEggGeometry } from './eggs.js';
 import { THERMAL_GLSL, thermalUniforms } from './thermal.js';
@@ -10,17 +10,19 @@ import { THERMAL_GLSL, thermalUniforms } from './thermal.js';
 // around your finger. A swipe pulls cracked cells off, and each one flies away
 // as its own piece of shell and lands on the plate.
 
-const N = 30;
+const N = 18;
 const SCALE = 0.32; // same size as the eggs in Eggs.jsx
 const BARE = 0.965; // the egg under the shell is a little smaller
-const TAP = 0.88; // how far cracks run from a tap, as an angle in radians
+const TAPS = 3; // the third tap cracks whatever is left
+const SPREAD = [1.05, 1.5, 4]; // how far the cracks run on each tap, as an angle in radians
+const LEFTOVERS = 5; // once this few are left, they fall off by themselves
 const FLIGHT = 0.5;
 const LIFT = 0.13; // a piece hinges up off the egg before it lets go
 const THICK = 0.015; // real shell is thinner, but then you couldn't see its edge
 const LAYERS = 5; // drawn one inside the other, so a broken edge looks solid
 const DENTS = 14;
 const CRUMBS = 110;
-const TIP = 0.72; // seeds further out than this sit at the ends of the egg
+
 
 const seeds = Array.from({ length: N }, (_, i) => {
   const y = 1 - (2 * (i + 0.5)) / N;
@@ -204,13 +206,8 @@ function makePieces() {
   return { pieces, shellGeometry: thicken(corners) };
 }
 
-// Where pieces come to rest: spread out in two rings around the egg, one spot each.
-const SPOTS = Array.from({ length: N }, (_, i) => {
-  const outer = i % 5 > 1;
-  const r = outer ? 0.83 : 0.63;
-  const a = outer ? ((i - Math.floor(i / 5) * 2) / 18) * Math.PI * 2 : (((i % 5) + Math.floor(i / 5) * 2) / 12) * Math.PI * 2 + 0.2;
-  return { a, r };
-});
+// Where pieces come to rest: spread out around the egg, one spot each.
+const SPOTS = Array.from({ length: N }, (_, i) => ({ a: (i / N) * Math.PI * 2, r: i % 2 ? 0.82 : 0.66 }));
 const plateY = (r) => (r < 0.62 ? 0.052 : r < 0.96 ? 0.052 + (r - 0.62) * 0.18 : 0.012);
 
 // Shared, because the opened halves in Eggs.jsx wear the same bare egg white.
@@ -220,6 +217,7 @@ export const BARE_SCALE = BARE;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function Peel({ game }) {
+  const { camera, size } = useThree();
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const egg = useRef();
   const roller = useRef();
@@ -257,6 +255,9 @@ export function Peel({ game }) {
       taken: new Array(N).fill(false),
       dent: 0,
       turnAt: null, // when to roll the egg over
+      taps: 0,
+      drag: null, // where the finger last was, while it's turning the egg
+      missed: 0, // how long you've been swiping without reaching any shell
       dentAt: new Array(DENTS).fill(0),
       crumb: 0,
       crumbs: Array.from({ length: CRUMBS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0, spin: 0 })),
@@ -265,7 +266,7 @@ export function Peel({ game }) {
       box: new THREE.Object3D(),
     };
     state.reset = () => {
-      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, last: null, readyAt: Infinity, dent: 0, turnAt: null });
+      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, last: null, readyAt: Infinity, dent: 0, turnAt: null, taps: 0, drag: null, missed: 0 });
       state.taken.fill(false);
       state.crumbs.forEach((o) => (o.life = 0));
       uniforms.dents.value.forEach((d) => d.set(0, 0, 0, 0));
@@ -307,21 +308,13 @@ export function Peel({ game }) {
     c.dentAt[slot] = c.time;
     const spot = new THREE.Vector3(d.x * 0.76, d.y, d.z * 0.76).multiplyScalar(SCALE).applyMatrix4(roller.current.matrixWorld);
     scatter(spot, d.clone().transformDirection(roller.current.matrixWorld), 6, NONE);
+    const reach = SPREAD[Math.min(c.taps, TAPS - 1)];
+    c.taps += 1;
     seeds.forEach((seed, i) => {
       const away = seed.angleTo(d);
-      if (away < (Math.abs(seed.y) >= TIP ? TAP * 1.35 : TAP)) c.crackAt[i] = Math.min(c.crackAt[i], c.time + away * 0.14);
+      if (away < reach) c.crackAt[i] = Math.min(c.crackAt[i], c.time + away * 0.11);
     });
-    // every tap does something: the closest unbroken spot always goes too
-    let near = -1;
-    seeds.forEach((seed, i) => {
-      if (c.crackAt[i] === Infinity && (near < 0 || seed.angleTo(d) < seeds[near].angleTo(d))) near = i;
-    });
-    if (near >= 0) c.crackAt[near] = c.time + 0.13;
-    const left = c.crackAt.filter((t) => t === Infinity).length;
-    if (left <= 2 && c.readyAt === Infinity) {
-      c.crackAt.forEach((t, i) => t === Infinity && (c.crackAt[i] = c.time + 0.2));
-      c.readyAt = c.time + 0.55;
-    }
+    if (c.taps >= TAPS && c.readyAt === Infinity) c.readyAt = c.time + 0.4;
   };
 
   // Take piece i off. It hinges up the way you're swiping, lets go, and lands on a free spot.
@@ -346,14 +339,14 @@ export function Peel({ game }) {
     const a = SPOTS[spot].a + (Math.random() - 0.5) * 0.12;
     const rest = SPOTS[spot].r + (Math.random() - 0.5) * 0.05;
     const domeUp = Math.random() < 0.6;
-    const to = new THREE.Vector3(PLATE[0] + Math.cos(a) * rest, plateY(rest) + (domeUp ? 0.036 : 0.014), PLATE[2] + Math.sin(a) * rest);
+    const to = new THREE.Vector3(PLATE[0] + Math.cos(a) * rest, plateY(rest) + (domeUp ? 0.046 : 0.016), PLATE[2] + Math.sin(a) * rest);
     const up = new THREE.Vector3((Math.random() - 0.5) * 0.24, domeUp ? 1 : -1, (Math.random() - 0.5) * 0.24).normalize();
     const flat = new THREE.Quaternion().setFromUnitVectors(normal, up).multiply(q);
     c.fly[i] = {
       lift: still ? 1 : 0,
       t: still ? 1 : 0,
       from, to, q, flat,
-      pivot: from.clone().addScaledVector(dir, 0.085),
+      pivot: from.clone().addScaledVector(dir, 0.11),
       hinge: new THREE.Vector3().crossVectors(dir.clone().negate(), normal).normalize(),
       start: from.clone(),
       startQ: q.clone(),
@@ -368,8 +361,8 @@ export function Peel({ game }) {
     game.audio?.peel(c.fly.filter(Boolean).length / N);
     if (c.fly.every(Boolean)) {
       c.phase = 'done';
-      c.readyAt = c.time + (still ? 0.3 : 1.05);
-      c.doneAt = c.time + 0.22;
+      c.readyAt = c.time + (still ? 0.2 : 0.75);
+      c.doneAt = c.time + 0.1;
       game.audio?.clean();
     }
   };
@@ -394,10 +387,10 @@ export function Peel({ game }) {
       if (c.phase === 'done' && c.time > c.readyAt) {
         e.peeled = true; // the guide moves on, and Eggs.jsx takes over drawing it
       }
-      const wants = (i) => (c.phase === 'crack' ? c.crackAt[i] === Infinity : !c.fly[i]);
+      const wants = (i) => !c.fly[i];
 
       if (c.auto && !game.moving && c.time > c.next) {
-        const i = seeds.findIndex((_, k) => wants(k) && Math.abs(wrap(Math.atan2(seeds[k].x, seeds[k].z) + c.roll)) < 1.3);
+        const i = c.phase === 'crack' ? (c.taps < TAPS ? c.taps * 5 + 3 : -1) : seeds.findIndex((_, k) => wants(k) && Math.abs(wrap(Math.atan2(seeds[k].x, seeds[k].z) + c.roll)) < 1.3);
         if (i >= 0) {
           if (c.phase === 'crack') crack(seeds[i]);
           else pull(i);
@@ -405,37 +398,25 @@ export function Peel({ game }) {
         }
       }
 
-      // the last bits at the tips drop off by themselves
-      if (c.phase === 'peel' && !c.auto && c.time > c.next + 0.12) {
-        const left = seeds.map((_, i) => i).filter((i) => !c.fly[i]);
-        if (left.length <= 4 && left.every((i) => Math.abs(seeds[i].y) > 0.5)) {
-          pull(left[0]);
-          c.next = c.time;
-        }
+      // the last few drop off by themselves, wherever they are
+      const left = seeds.map((_, i) => i).filter((i) => !c.fly[i]);
+      if (c.phase === 'peel' && !c.auto && left.length <= LEFTOVERS && c.time > c.next + 0.07) {
+        pull(left[0]);
+        c.next = c.time;
       }
 
-      // Nothing left to do on this side: roll the egg to where there is.
-      if (c.phase !== 'done') {
-        let best = null;
-        // the tips of the egg can be reached from any side, so they only count when nothing else is left
-        const reach = c.phase === 'peel' ? 0.5 : TIP;
-        const middle = seeds.some((seed, i) => Math.abs(seed.y) < reach && wants(i));
-        for (let i = 0; i < N; i++) {
-          if (!wants(i) || (middle && Math.abs(seeds[i].y) >= reach)) continue;
-          const away = wrap(Math.atan2(seeds[i].x, seeds[i].z) + c.rollTo);
-          if (best === null || Math.abs(away) < Math.abs(best)) best = away;
-        }
-        // wait a moment first, so you see the dent you just made
-        const far = c.phase === 'crack' ? 0.75 : 0.6;
-        if (best !== null && Math.abs(best) > far) {
-          c.turnAt ??= c.time + (c.phase === 'crack' ? 0.4 : 0.1);
+      // Nothing left on this side: the egg also turns on its own to show the rest.
+      if (c.phase === 'peel' && left.length) {
+        const away = left.map((i) => wrap(Math.atan2(seeds[i].x, seeds[i].z) + c.rollTo)).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+        if (Math.abs(away) > 0.55) {
+          c.turnAt ??= c.time + 0.1;
           if (c.time > c.turnAt) {
-            c.rollTo -= best + Math.sign(best) * 0.3;
+            c.rollTo -= away + Math.sign(away) * 0.3;
             c.turnAt = null;
           }
         } else c.turnAt = null;
       }
-      c.roll += (c.rollTo - c.roll) * (still ? 1 : 1 - Math.exp(-dt * 6));
+      c.roll += (c.rollTo - c.roll) * (still ? 1 : 1 - Math.exp(-dt * (c.drag ? 22 : 8)));
       c.bump *= Math.exp(-dt * 13);
 
       egg.current.position.copy(e.pos);
@@ -484,7 +465,7 @@ export function Peel({ game }) {
       mesh.position.y += Math.sin(Math.PI * f.t) * f.high;
       mesh.quaternion.slerpQuaternions(f.q, f.flat, Math.min(1, f.t * 1.15));
       mesh.quaternion.premultiply(c.spin.setFromAxisAngle(f.axis, f.turns * (1 - f.t) * f.t * 2.4));
-      mesh.scale.setScalar(1 - 0.16 * f.t); // a touch smaller on the plate, so there's room for all of them
+      mesh.scale.setScalar(1 - 0.24 * f.t); // a touch smaller on the plate, so there's room for all of them
       if (f.t === 1) f.settled = true;
     }
 
@@ -513,6 +494,38 @@ export function Peel({ game }) {
     crumbs.current.instanceMatrix.needsUpdate = true;
   });
 
+  // Dragging sideways rolls the egg under your finger, also from the plate beside it.
+  useEffect(() => {
+    const move = (ev) => {
+      if (!c.drag || ev.pointerId !== c.drag.id) return;
+      const dx = ev.clientX - c.drag.x;
+      c.drag.x = ev.clientX;
+      // on the shell it turns a little, so the swipe still crosses new pieces
+      c.rollTo += (dx / c.drag.radius) * (c.drag.onEgg && c.phase === 'peel' ? 0.4 : 1);
+    };
+    const end = (ev) => {
+      if (c.drag && (ev.type === 'blur' || ev.pointerId === c.drag.id)) c.drag = null;
+      c.last = null;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('blur', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('blur', end);
+    };
+  }, [c]);
+  const grip = (ev, onEgg) => {
+    // how wide the egg looks on screen, so it turns at the speed of your finger
+    const middle = egg.current.position.clone().project(camera);
+    const side = egg.current.position.clone().add(new THREE.Vector3(0.24, 0, 0)).project(camera);
+    c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, radius: Math.max(30, Math.abs(side.x - middle.x) * 0.5 * size.width), onEgg };
+    c.missed = c.time;
+  };
+
   const at = (ev) => {
     const local = roller.current.worldToLocal(ev.point.clone());
     return directionOf(local);
@@ -527,15 +540,24 @@ export function Peel({ game }) {
       if (c.time < c.next) break;
       let i = nearest(p).a;
       if (c.fly[i]) {
-        // already bare here: take the closest piece that's within a finger's reach
+        // already bare here: take the closest piece within a finger's reach, or, after
+        // a moment of swiping at nothing, the closest one anywhere
+        const reach = c.time - c.missed > 0.18 ? 4 : 0.75;
         i = -1;
         seeds.forEach((seed, n) => {
-          if (!c.fly[n] && seed.angleTo(p) < 0.62 && (i < 0 || seed.angleTo(p) < seeds[i].angleTo(p))) i = n;
+          if (!c.fly[n] && seed.angleTo(p) < reach && (i < 0 || seed.angleTo(p) < seeds[i].angleTo(p))) i = n;
         });
       }
       if (i >= 0) {
         pull(i, dir);
-        c.next = c.time + 0.06;
+        // shell comes away in strips: the piece next to it goes too
+        let next = -1;
+        seeds.forEach((seed, n) => {
+          if (!c.fly[n] && seed.angleTo(seeds[i]) < 1 && (next < 0 || seed.angleTo(seeds[i]) < seeds[next].angleTo(seeds[i]))) next = n;
+        });
+        if (next >= 0) pull(next, dir);
+        c.next = c.time + 0.055;
+        c.missed = c.time;
       }
     }
     c.last = d;
@@ -554,6 +576,7 @@ export function Peel({ game }) {
               if (!egg.current.visible || game.moving || c.auto) return;
               ev.stopPropagation();
               c.last = null;
+              grip(ev, true);
               if (c.phase === 'crack') crack(at(ev));
               else swipe(ev);
             }}
@@ -566,6 +589,17 @@ export function Peel({ game }) {
           />
         </group>
       </group>
+      {/* the space around the egg, for turning it */}
+      <mesh
+        visible={false}
+        position={[PLATE[0], 0.06, PLATE[2]]}
+        rotation-x={-Math.PI / 2}
+        onPointerDown={(ev) => {
+          if (egg.current.visible && !game.moving && !c.auto) grip(ev, false);
+        }}
+      >
+        <circleGeometry args={[1.6, 24]} />
+      </mesh>
       <instancedMesh ref={crumbs} args={[crumb.geometry, crumb.material, CRUMBS]} frustumCulled={false} castShadow />
       {pieces.map((piece, i) => (
         <mesh key={i} ref={(o) => (shards.current[i] = o)} geometry={piece.geometry} material={piece.material} visible={false} castShadow />
