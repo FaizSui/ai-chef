@@ -75,3 +75,15 @@ We borrow how these work, not their art, characters or layouts.
 | [Messenger](https://messenger.abeto.co/) (three.js, in the browser) | One strong art style applied to everything, down to the buttons. |
 
 What ours lacks: things to do with your hands, props and a surface, and information shown on objects instead of in panels.
+
+## Cooking games for kids (Dec 19)
+Same rule: borrow how it plays, never the art, characters, names or layouts.
+
+| Reference | What we saw |
+|---|---|
+| [Cooking Mama, boiled egg recipe](https://www.youtube.com/watch?v=0O09ROu-tnQ) (Nintendo DS) | Three mini-games. *Measure and add:* fill the pot to the line before a clock runs out. *Boil the eggs:* instructions such as Low and Medium slide along a track, and you set the flame as each one arrives. *Peel the eggs:* the shell is cracked into pieces that you take off, three eggs in a row. Ends with points and a gold medal. |
+| [Cooking Mama: Let's Cook!](https://apps.apple.com/us/app/cooking-mama-lets-cook/id987360477) (phone) | Tight close-up on one tool at a time, with a hand in the shot and a big two-word title for each step. |
+| [typical ramen](https://www.roblox.com/games/119534579319519/typical-ramen) (Roblox, 28 million visits) | You see your own hands holding the bowl. Calm, with badges for how many bowls you've made. |
+| [Egg Meister](https://play.date/games/egg-meister/) (Playdate) | An egg timer that asks for the egg's weight, its temperature and your altitude, and gives you a mini-game while you wait. |
+
+What to take: boiling is something you *do*, peeling is its own mini-game, every step can go well or badly, and each step gets its own grade.
