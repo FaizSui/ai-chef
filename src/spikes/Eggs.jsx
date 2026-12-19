@@ -115,6 +115,7 @@ function makeSectionGeometry() {
 
 export function Eggs({ game, tags, onEgg, start = {} }) {
   const { camera, gl, size, pointer } = useThree();
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const groups = useRef([]);
   const wholes = useRef([]);
   const cuts = useRef([]);
@@ -143,10 +144,14 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const egg = createEgg('large');
       const inPot = i < (start.eggs || 0);
       if (inPot && start.cook) heat(egg, start.cook, 212);
+      const chilling = inPot && ['ice', 'open'].includes(game.step);
+      const plated = chilling && game.step === 'open';
+      const liftF = egg.T[0];
+      if (plated) heat(egg, ICE_SECONDS, ICE_F);
       return {
-        i,
-        state: inPot ? 'water' : 'home',
-        pos: inPot ? new THREE.Vector3(SPOTS[i][0], WATER_BED, SPOTS[i][1]) : new THREE.Vector3(x, LIE, z),
+        i, liftF, split: 0,
+        state: plated ? 'plated' : chilling ? 'cooling' : inPot ? 'water' : 'home',
+        pos: chilling ? new THREE.Vector3(...(plated ? ON_PLATE : IN_BOWL)) : inPot ? new THREE.Vector3(SPOTS[i][0], WATER_BED, SPOTS[i][1]) : new THREE.Vector3(x, LIE, z),
         vel: new THREE.Vector3(),
         egg,
         time: inPot ? start.cook || 0 : 0,
@@ -166,13 +171,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'light', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, time: 0, result: null, pop: 1, log: [] });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, split: 0, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [] });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
     const a = e.pos.clone();
     const b = new THREE.Vector3(...to);
-    const top = Math.max(a.y, b.y, CLEAR + 0.3);
+    const top = state === 'toPlate' ? 0.6 : Math.max(a.y, b.y, CLEAR + 0.3);
     e.path = new THREE.CubicBezierCurve3(a, new THREE.Vector3(a.x, top + 0.7, a.z), new THREE.Vector3(b.x, top + 0.5, b.z), b);
     e.u = 0;
     e.state = state;
@@ -201,7 +206,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     };
     game.open = () => {
       const e = game.eggs[game.focus];
-      if (e?.state === 'ready') fly(e, 'toPlate', ON_PLATE);
+      if (!e || e.state === 'open') return;
+      game.gesture = null;
+      gl.domElement.style.cursor = '';
+      e.autoSplit = true;
     };
     game.reset = () => {
       game.focus = -1;
@@ -216,6 +224,11 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const move = (ev) => {
       const pull = game.gesture;
       if (!pull || pull.id !== ev.pointerId) return;
+      if (pull.egg) {
+        const amount = Math.abs(ev.clientX - pull.x) / pull.distance;
+        pull.egg.split = Math.min(1, Math.max(pull.egg.split, pull.start + amount));
+        return;
+      }
       pull.progress = THREE.MathUtils.clamp((pull.y - ev.clientY) / pull.distance, 0, 1);
       if (pull.progress === 1) game.lift();
     };
@@ -258,10 +271,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       game.audio?.press();
       return;
     }
-    if (game.step === 'open' && e.state === 'ready') {
+    if (game.step === 'open' && e.state === 'plated' && !game.moving && !game.gesture && !e.autoSplit) {
       ev.stopPropagation();
       game.audio?.press();
-      game.open();
+      gl.domElement.setPointerCapture(ev.pointerId);
+      gl.domElement.style.cursor = 'grabbing';
+      game.gesture = { id: ev.pointerId, x: ev.clientX, distance: Math.min(104, size.width * 0.26), start: e.split, egg: e };
       return;
     }
     const allowed = (game.step === 'egg' && e.state === 'home' && idle()) || (game.step === 'lift' && e.state === 'water');
@@ -357,7 +372,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           e.log.push([e.time, e.white, e.egg.T[0]]);
         }
       } else if (e.path) {
-        e.u = Math.min(1, e.u + dt / (e.state === 'tossed' ? 0.75 : e.state === 'toBowl' ? 1.9 : 1.15));
+        e.u = Math.min(1, e.u + (still ? 1 : dt / (e.state === 'tossed' ? 0.75 : e.state === 'toBowl' ? 1.45 : 1.05)));
         const k = e.u * e.u * (3 - 2 * e.u);
         e.path.getPoint(k, pos);
         if (e.u === 1) {
@@ -370,11 +385,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             e.u = 0;
             game.audio?.splash(0.4);
           } else if (e.state === 'toPlate') {
-            e.result = judge(e.egg);
-            e.state = 'open';
-            e.pop = 0;
-            game.audio?.clink();
-            callback.current({ kind: 'result', result: e.result, time: e.time, pos: e.pos.clone() });
+            e.state = 'plated';
           } else e.state = 'home';
         }
       } else if (e.state === 'cooling') {
@@ -383,6 +394,23 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (part > 0) heat(e.egg, part * ICE_SECONDS, ICE_F);
         pos.y = IN_BOWL[1] + Math.sin(t * 2.2) * 0.025 * (1 - e.u);
         if (e.u >= 1 && !game.moving) e.state = 'ready';
+      } else if (e.state === 'ready' && game.step === 'open') {
+        fly(e, 'toPlate', ON_PLATE);
+      } else if (e.state === 'plated') {
+        if (e.autoSplit) e.split = Math.min(1, e.split + (still ? 1 : dt * 1.8));
+        if (e.split > 0.05 && !e.cracked) {
+          e.cracked = true;
+          game.audio?.crack();
+        }
+        if (e.split === 1) {
+          game.gesture = null;
+          gl.domElement.style.cursor = '';
+          e.result = judge(e.egg);
+          e.state = 'open';
+          e.pop = still ? 1 : 0;
+          game.audio?.clink();
+          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, peak: e.egg.max[0], pos: e.pos.clone() });
+        }
       } else if (e.state === 'ready' || e.state === 'open') {
         // resting where it landed
       } else {
@@ -400,19 +428,24 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const g = groups.current[e.i];
       if (!g) continue;
       const open = e.state === 'open';
-      const sliced = open || (inside && e.state === 'water');
+      const onPlate = open || e.state === 'plated';
+      const sliced = onPlate || (inside && e.state === 'water');
       wholes.current[e.i].visible = !sliced;
       cuts.current[e.i].visible = sliced;
-      others.current[e.i].visible = open;
+      others.current[e.i].visible = onPlate;
       g.position.copy(pos);
       e.pop = Math.min(1, e.pop + dt * 2.2);
       const spring = 1 + Math.sin(e.pop * 9) * Math.exp(-e.pop * 5) * 0.35 * (open ? 1 : 0);
       g.scale.setScalar(spring);
-      if (open) {
-        // two halves side by side, cut faces up toward you
-        v.q.setFromEuler(v.e.set(-0.85 - 0.4 * game.above, 0, 0));
-        cuts.current[e.i].position.set(-0.26, 0, 0);
-        others.current[e.i].position.set(0.26, 0, 0);
+      // The two cut faces meet at the seam, then roll outward under the finger.
+      const angle = onPlate ? (1 - e.split) * Math.PI / 2 : 0;
+      cuts.current[e.i].rotation.y = angle;
+      others.current[e.i].rotation.y = -angle;
+      if (onPlate) {
+        const spread = 0.26 * Math.cos(angle);
+        v.q.setFromEuler(v.e.set(-1.55 + (0.7 - 0.4 * game.above) * e.split, 0, 0));
+        cuts.current[e.i].position.set(-spread, 0, 0);
+        others.current[e.i].position.set(spread, 0, 0);
       } else if (sliced) {
         // long axis across the view, cut face toward the camera
         v.z.copy(camera.position).sub(pos).multiply(v.p.set(1, 0.7 + 0.3 * game.above, 1)).normalize();
@@ -426,27 +459,31 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         const spin = e.path ? e.u * Math.PI * 2 : 0;
         v.q.setFromEuler(v.e.set(Math.cos(t * 4.3 + e.i * 2) * 0.05 * j, e.turn, Math.PI / 2 + swing + spin + Math.sin(t * 5 + e.i) * 0.07 * j, 'YXZ'));
       }
-      g.quaternion.slerp(v.q, open || e.path ? 1 : Math.min(1, dt * 14));
+      g.quaternion.slerp(v.q, onPlate || e.path ? 1 : Math.min(1, dt * 14));
 
       const u = faces[e.i].userData.uniforms;
       u.ringT.value.set(e.egg.T);
       u.ringMax.value.set(e.egg.max);
       u.hot.value = e.egg.hot;
-      u.heatView.value = open ? THERMAL.value : 1;
+      u.heatView.value = onPlate ? THERMAL.value : 1;
       shells[e.i].userData.shellF.value = e.egg.T[ringCount];
 
       // --- the label that follows it ---
       const tag = tags.current[e.i];
       if (tag) {
-        const show = !game.moving && ((e.state === 'water' && (inside || game.step === 'lift' || game.step === 'watch')) || e.state === 'cooling');
+        const show = !game.moving && ((e.state === 'water' && (inside || game.step === 'lift' || game.step === 'watch')) || e.state === 'cooling' || e.state === 'ready');
         tag.classList.toggle('is-shown', show);
         if (show) {
           v.p.copy(pos);
           v.p.y = e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
-          tag.firstChild.textContent = e.state === 'cooling' ? `Cooling ${Math.round(e.u * 100)}%` : `${Math.round(e.egg.T[0])}°F in the middle`;
+          const chilling = e.state === 'cooling' || e.state === 'ready';
+          tag.firstChild.textContent = chilling
+            ? `Middle: ${Math.round(e.liftF)}°F → ${Math.round(e.egg.T[0])}°F`
+            : `${Math.round(e.egg.T[0])}°F in the middle`;
           tag.children[1].textContent = game.step === 'watch' ? `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}` : '';
+          if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F · ${Math.round(e.u * ICE_SECONDS)} s in ice`;
           if (game.step === 'lift') {
             const [low, high] = game.target.band;
             const mid = Math.round(e.egg.T[0]);

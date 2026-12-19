@@ -40,7 +40,7 @@ export function Probe({ game, label }) {
             return [f < 0.12 ? 'Middle of the yolk' : f < YOLK_FRACTION ? 'Yolk' : f < 0.95 ? 'Egg white' : 'Shell', temp];
           }
         }
-      } else if (v.ray.ray.intersectSphere(v.sphere.set(e.pos, 0.28), v.p)) return ['Egg from the fridge', e.egg.T[ringCount]];
+      } else if (v.ray.ray.intersectSphere(v.sphere.set(e.pos, 0.28), v.p)) return [e.state === 'home' ? 'Egg from the fridge' : 'Shell', e.egg.T[ringCount]];
     }
 
     // the pot and burner, as simple cylinders around the center
@@ -74,7 +74,7 @@ export function Probe({ game, label }) {
   useFrame(({ camera, pointer }) => {
     const el = label.current;
     if (!el) return;
-    const on = game.look > 0.6 && game.pointer.over && game.heatPointer === null && !game.gesture;
+    const on = game.look > 0.6 && game.pointer.over && game.step !== 'open' && game.heatPointer === null && !game.gesture;
     el.classList.toggle('is-shown', on);
     if (!on) return;
     const [what, temp] = read(pointer, camera);

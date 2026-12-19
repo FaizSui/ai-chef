@@ -78,14 +78,14 @@ export const STEPS = [
     rate: (g, goal) => g.waterF < 210 ? 0 : liftRate(focus(g)?.egg.T[0] ?? 0, GOALS[goal].band), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),
   },
   {
-    id: 'ice', title: 'Cool it in ice water', say: () => 'Leave it in until it’s cool.',
-    why: 'Out of the pot, the hot outside keeps cooking the middle. Ice water stops that.',
+    id: 'ice', title: 'Cool it in ice water', say: () => 'Watch the middle in the ice bath.',
+    why: 'The shell cools first. Heat inside can still warm the middle.',
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
   },
   {
-    id: 'open', title: 'Open it up', say: () => 'Tap the egg.', button: 'Open it for me', press: (g) => g.open(),
+    id: 'open', title: 'Open it up', say: () => 'Slide the egg halves apart.', button: 'Open it for me', press: (g) => g.open(),
     why: 'Once egg turns firm, cooling it can’t turn it back.',
-    shot: { yaw: 0.2, lift: 0.5, r: 4.4, at: [2.6, 0.5, 0.2] }, arrow: 'tap', done: (g) => ['toPlate', 'open'].includes(focus(g)?.state),
+    shot: { yaw: 0.02, lift: 1.15, r: 2.8, at: [2.5, 0.32, 3.2], tall: { r: 3.2, up: 0.07 } }, arrow: 'split', done: (g) => focus(g)?.state === 'open',
   },
   { id: 'result', big: 'result', shot: { yaw: 0.02, lift: 0.92, r: 2.9, at: [2.5, 0.36, 3.12], side: 0.12, tall: { r: 3.3, up: 0.14 } } },
 ];

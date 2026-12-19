@@ -111,7 +111,7 @@ export default function PotSpike() {
   const [goal, setGoal] = useState('jammy');
   const [result, setResult] = useState(null);
   const [say, setSay] = useState('');
-  const [thermal, setThermal] = useState(FIRST > at('thermal'));
+  const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
   const [graph, setGraph] = useState(false);
   const [above, setAbove] = useState(params.get('above') === '1');
   const game = useMemo(() => {
@@ -156,7 +156,7 @@ export default function PotSpike() {
     setAbove(false);
     if (id === 'watch' || id === 'lift') showHeat(true);
     if (id === 'ice') setGraph(false);
-    if (id === 'ice') showHeat(false); // back to real color for the reveal
+    if (id === 'ice' || id === 'open') showHeat(false); // back to real color for the reveal
   };
   game.step = step.id;
   game.target = GOALS[goal];

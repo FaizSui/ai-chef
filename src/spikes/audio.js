@@ -128,6 +128,9 @@ export function createAudio() {
       tone(t, 3720, 3650, 0.045, 0.11);
       burst(t, 'bandpass', 900, 500, 0.04, 0.1);
     }),
+    crack: play((t) => {
+      for (const delay of [0, 0.023, 0.071]) burst(t + delay, 'bandpass', 4100, 850, 0.04, 0.58);
+    }),
     tick: play((t) => burst(t, 'bandpass', 3200, 1800, 0.018, 0.7, 2)),
     press: play((t) => {
       tone(t, 300, 190, 0.06, 0.34, 'triangle');

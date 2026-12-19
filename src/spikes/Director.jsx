@@ -109,6 +109,8 @@ export function Pointers({ game, kind, svg }) {
     if (kind === 'lift') {
       const x = a[0] + Math.min(116, size.width * 0.29);
       d = `M${x} ${a[1]}v-${Math.min(100, size.height * 0.12)}`;
+    } else if (kind === 'split') {
+      d = `M${a[0] + 32} ${a[1]}h${Math.min(104, size.width * 0.26)}`;
     } else if (kind === 'egg') {
       const b = px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1));
       const top = Math.min(a[1], b[1]) - size.height * 0.13;
