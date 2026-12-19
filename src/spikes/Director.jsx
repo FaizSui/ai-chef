@@ -99,16 +99,19 @@ export function Pointers({ game, kind, svg }) {
       return;
     }
     const egg = kind === 'egg' ? game.eggs.find((e) => e.state === 'home') : game.eggs[game.focus];
-    const busy = game.moving || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
+    const busy = game.moving || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
     el.classList.toggle('is-shown', Boolean(kind && egg && !busy));
     if (!kind || !egg || busy) return;
     const a = px(v.a.copy(egg.pos));
     el.querySelector(':scope > circle').setAttribute('cx', a[0]);
     el.querySelector(':scope > circle').setAttribute('cy', a[1]);
     let d = '';
-    if (kind !== 'tap') {
-      const b = kind === 'egg' ? px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1)) : px(v.b.set(1.6, 2.5, 0.1));
-      const top = Math.min(a[1], b[1]) - size.height * (kind === 'egg' ? 0.13 : 0.05);
+    if (kind === 'lift') {
+      const x = a[0] + Math.min(116, size.width * 0.29);
+      d = `M${x} ${a[1]}v-${Math.min(100, size.height * 0.12)}`;
+    } else if (kind === 'egg') {
+      const b = px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1));
+      const top = Math.min(a[1], b[1]) - size.height * 0.13;
       d = `M${a[0]} ${a[1] - 46}Q${(a[0] + b[0]) / 2} ${top} ${b[0]} ${b[1]}`;
     }
     el.querySelector(':scope > path').setAttribute('d', d);

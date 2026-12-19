@@ -1699,6 +1699,11 @@ button.button:disabled {
   animation: sim-flow 0.7s linear infinite;
 }
 
+.at-lift .sim-arrow > path,
+.at-open .sim-arrow > path {
+  filter: drop-shadow(0 1px 2px #182125);
+}
+
 .sim-arrow circle {
   fill: none;
   stroke: var(--yolk);
@@ -2072,6 +2077,28 @@ button.button:disabled {
 
 .sim-tags b {
   font-weight: 750;
+}
+
+.at-lift .sim-aim {
+  position: relative;
+  width: 150px;
+  height: 7px;
+  margin: 6px 4px 4px;
+  border-radius: 8px;
+  background: linear-gradient(to right, #69757a var(--lo), var(--yolk) var(--lo) var(--hi), #69757a var(--hi));
+}
+
+.at-lift .sim-aim::after {
+  content: '';
+  position: absolute;
+  left: var(--at);
+  top: -4px;
+  width: 5px;
+  height: 15px;
+  border-radius: 4px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 0 0 1px #182125;
 }
 
 .sim-tags span {

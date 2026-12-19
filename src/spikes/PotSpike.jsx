@@ -159,6 +159,7 @@ export default function PotSpike() {
     if (id === 'ice') showHeat(false); // back to real color for the reveal
   };
   game.step = step.id;
+  game.target = GOALS[goal];
 
   // Finishing a step: a beat to enjoy it, then the camera moves on.
   useEffect(() => {
@@ -293,6 +294,7 @@ export default function PotSpike() {
           <p key={i} ref={(el) => (tags.current[i] = el)}>
             <b />
             <span />
+            <i className="sim-aim" />
           </p>
         ))}
       </div>

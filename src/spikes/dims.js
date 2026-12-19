@@ -21,6 +21,7 @@ export function createGame() {
     aboveTarget: 0,
     step: 'start', // id of the current guide step
     rate: 0, // how fast egg time runs (1 = 40 times real life)
+    gesture: null,
     heatPointer: null,
     autoHeat: false,
     moving: false, // the camera is between shots

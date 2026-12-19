@@ -74,7 +74,7 @@ export function Probe({ game, label }) {
   useFrame(({ camera, pointer }) => {
     const el = label.current;
     if (!el) return;
-    const on = game.look > 0.6 && game.pointer.over && game.heatPointer === null;
+    const on = game.look > 0.6 && game.pointer.over && game.heatPointer === null && !game.gesture;
     el.classList.toggle('is-shown', on);
     if (!on) return;
     const [what, temp] = read(pointer, camera);

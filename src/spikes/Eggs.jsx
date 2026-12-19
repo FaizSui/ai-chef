@@ -166,7 +166,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'light', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, time: 0, result: null, pop: 1, log: [] });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, time: 0, result: null, pop: 1, log: [] });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -193,7 +193,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     game.lift = () => {
       const e = game.eggs[game.focus];
       if (e?.state !== 'water') return;
-      game.splash(e.pos.x, e.pos.z, 0.35);
+      game.gesture = null;
+      gl.domElement.style.cursor = '';
+      e.liftF = e.egg.T[0];
+      game.splash(e.pos.x, e.pos.z, 0.55);
       fly(e, 'toBowl', IN_BOWL);
     };
     game.open = () => {
@@ -210,26 +213,36 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         e.pos.set(x, LIE, z);
       }
     };
+    const move = (ev) => {
+      const pull = game.gesture;
+      if (!pull || pull.id !== ev.pointerId) return;
+      pull.progress = THREE.MathUtils.clamp((pull.y - ev.clientY) / pull.distance, 0, 1);
+      if (pull.progress === 1) game.lift();
+    };
     const release = (ev) => {
+      if (ev.type === 'pointerup') move(ev);
+      if (game.gesture && (game.gesture.id === ev.pointerId || ev.type === 'blur')) {
+        game.gesture = null;
+        gl.domElement.style.cursor = '';
+      }
       if (game.heatPointer === ev.pointerId || ev.type === 'blur') game.heatPointer = null;
       const e = game.eggs.find((o) => o.state === 'held');
       if (!e) return;
       gl.domElement.style.cursor = '';
       // Go by where the player let go: after a quick flick the egg is still catching up.
       holdPoint(pointer);
-      if (!v.overPot) {
-        if (e.time > 0) fly(e, 'toBowl', IN_BOWL);
-        else goHome(e);
-      }
+      if (!v.overPot || ev.type !== 'pointerup') goHome(e);
       else if (Math.hypot(e.pos.x, e.pos.z) < 0.85 && e.pos.y > CLEAR - 0.5) {
         e.state = 'falling';
         e.vel.set(e.vel.x * 0.15, Math.min(0, e.vel.y * 0.2), 0);
       } else fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
     };
+    window.addEventListener('pointermove', move);
     window.addEventListener('blur', release);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     return () => {
+      window.removeEventListener('pointermove', move);
       window.removeEventListener('blur', release);
       window.removeEventListener('pointerup', release);
       window.removeEventListener('pointercancel', release);
@@ -252,11 +265,15 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       return;
     }
     const allowed = (game.step === 'egg' && e.state === 'home' && idle()) || (game.step === 'lift' && e.state === 'water');
-    if (!allowed || game.moving) return;
+    if (!allowed || game.moving || game.gesture) return;
     ev.stopPropagation();
     gl.domElement.setPointerCapture?.(ev.pointerId);
     gl.domElement.style.cursor = 'grabbing';
-    if (e.state === 'water') game.splash(e.pos.x, e.pos.z, 0.35);
+    if (e.state === 'water') {
+      game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(100, size.height * 0.12), progress: 0 };
+      game.audio?.press();
+      return;
+    }
     game.audio?.press();
     e.state = 'held';
     e.vel.set(0, 0, 0);
@@ -323,6 +340,11 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (pos.y < bed) {
           if (vel.y < -0.5) game.audio?.clink();
           pos.y = bed;
+          vel.y = 0;
+        }
+        if (game.gesture) {
+          const pull = game.gesture.progress;
+          pos.y += (bed + 0.49 * pull * pull - pos.y) * Math.min(1, dt * 25);
           vel.y = 0;
         }
         const passed = dt * LAB_SPEED * game.rate;
@@ -416,7 +438,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       // --- the label that follows it ---
       const tag = tags.current[e.i];
       if (tag) {
-        const show = !game.moving && ((e.state === 'water' && inside) || e.state === 'cooling');
+        const show = !game.moving && ((e.state === 'water' && (inside || game.step === 'lift' || game.step === 'watch')) || e.state === 'cooling');
         tag.classList.toggle('is-shown', show);
         if (show) {
           v.p.copy(pos);
@@ -424,7 +446,20 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           tag.firstChild.textContent = e.state === 'cooling' ? `Cooling ${Math.round(e.u * 100)}%` : `${Math.round(e.egg.T[0])}°F in the middle`;
-          tag.lastChild.textContent = game.step === 'watch' ? `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}` : '';
+          tag.children[1].textContent = game.step === 'watch' ? `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}` : '';
+          if (game.step === 'lift') {
+            const [low, high] = game.target.band;
+            const mid = Math.round(e.egg.T[0]);
+            const aiming = mid >= low && mid <= high;
+            if (aiming && !e.inBand) game.audio?.clink();
+            e.inBand = aiming;
+            tag.children[1].textContent = game.target.name + ' · ' + (aiming ? 'Lift now!' : mid < low ? 'Heating' : 'Past target');
+            const scale = (f) => Math.max(0, Math.min(100, (f - 90) / 0.95)) + '%';
+            const bar = tag.lastChild.style;
+            bar.setProperty('--lo', scale(low));
+            bar.setProperty('--hi', scale(high));
+            bar.setProperty('--at', scale(mid));
+          }
         }
       }
     }

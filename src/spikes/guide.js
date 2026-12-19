@@ -5,10 +5,17 @@ const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
 // The temperatures to aim for are lower than the ones where yolk sets, because heat
 // keeps moving inward for a while after the egg leaves the pot. Checked against the model.
 export const GOALS = {
-  jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, rate: () => 0.2, take: 'Take it out before the middle hits 125°F.' },
-  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, rate: (mid) => (mid > 117 ? 0.15 : 0.7), take: 'Take it out when the middle of the yolk reaches 132°F.' },
-  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, rate: (mid) => (mid > 150 ? 0.25 : 0.9), take: 'Take it out when the middle of the yolk reaches 160°F.' },
+  jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [98, 124], take: 'Pull up before the middle hits 125°F.' },
+  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [132, 137], take: 'Pull up at 132°F in the middle.' },
+  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [160, 175], take: 'Pull up at 160°F in the middle.' },
 };
+// Aiming bands leave a cushion for carryover. Only judge() scores the egg.
+export function liftRate(mid, [low, high]) {
+  if (mid < low - 8) return 1.2;
+  if (mid > high + 4) return 0.75;
+  return high - low < 10 ? 0.14 : 0.28;
+}
+
 const WHY = {
   'runny-white': 'The white next to the yolk never got hot enough to turn firm.',
   jammy: 'The white turned firm, but the heat hadn’t reached the middle of the yolk yet.',
@@ -65,10 +72,10 @@ export const STEPS = [
     shot: { yaw: 0.06, lift: 0.17, r: 5.7, at: [0, 1.25, 0], side: -0.04, tall: { r: 5.8, up: 0.07, at: [0, 1.15, 0] } }, big: 'clock', rate: (g) => g.waterF >= 210 && (g.autoHeat || g.heatPointer !== null) ? 1.8 : 0, done: (g) => focus(g)?.white >= 160,
   },
   {
-    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 170 ? COLD : GOALS[goal].take), button: 'Take it out', press: (g) => g.lift(),
-    why: 'Take it out a little early: heat already in the egg keeps moving inward for a while.',
+    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : GOALS[goal].take), button: 'Take it out', press: (g) => g.lift(),
+    why: 'Heat keeps moving toward the middle after you lift.',
     shot: { yaw: -0.08, lift: 0.22, r: 6.1, at: [0.1, 1.3, 0], side: -0.04, tall: { r: 6.2, at: [0, 1.15, 0], up: 0.11 } }, big: 'clock', arrow: 'lift',
-    rate: (g, goal) => GOALS[goal].rate(focus(g)?.egg.T[0] ?? 0), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),
+    rate: (g, goal) => g.waterF < 210 ? 0 : liftRate(focus(g)?.egg.T[0] ?? 0, GOALS[goal].band), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),
   },
   {
     id: 'ice', title: 'Cool it in ice water', say: () => 'Leave it in until it’s cool.',
