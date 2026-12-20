@@ -10,7 +10,7 @@ export function Table({ game }) {
   // The plate slides in once there is an egg to put on it.
   const dish = useRef();
   const slide = useRef(1);
-  const early = () => ['start', 'pour', 'light', 'boil'].includes(game.step);
+  const early = () => ['start', 'pour', 'boil'].includes(game.step);
   const bowlRef = useRef();
   const bowlSlide = useRef(early() ? 1 : 0);
   useFrame((_, dt) => {

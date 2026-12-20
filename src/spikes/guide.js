@@ -1,7 +1,7 @@
-// The guided cook: ten steps, each with an exact instruction, the one thing
+// The guided cook: nine steps, each with an exact instruction, the one thing
 // that finishes it, the camera shot it's filmed from, and how fast egg time runs.
 
-import { mood } from './boil.js';
+import { mood, tooLow } from './boil.js';
 
 const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
 // The temperatures to aim for are lower than the ones where yolk sets, because heat
@@ -51,23 +51,18 @@ export const STEPS = [
     shot: { yaw: 0.04, lift: 0.6, r: 7.3, up: 0.075, at: [0.6, 1.5, 0.1], tall: { r: 8.9, at: [0.4, 1.4, 0.5], up: 0.085 } }, arrow: 'jug', done: (g) => g.fill >= 1,
   },
   {
-    id: 'light', cheer: 'Lit!', title: 'Light the burner', button: 'Light for me', press: (g) => g.setHeat(1), say: () => 'Turn the red knob all the way to High.',
-    why: 'The flame heats the pot, and the pot heats the water.',
-    shot: { yaw: 0.2, lift: 0.37, r: 5.6, at: [0, 0.95, 0.45] }, arrow: 'knob', done: (g) => g.heat >= 0.82 && !g.turning,
-  },
-  {
-    id: 'boil', title: 'Keep it at a gentle boil',
+    id: 'boil', title: 'Bring the water to a gentle boil',
     cheer: (g) => (g.pot.spills ? 'Got it under control!' : 'Not a drop spilled!'),
     say: (g) =>
       ({
-        heating: g.heat < 0.06 ? 'The burner is off. Turn the knob to High.' : g.heat < 0.8 ? 'High heats the water fastest.' : g.waterF < 170 ? 'Almost there. Get ready to turn it down.' : 'Now! Turn it down before it boils over.',
+        heating: g.heat >= 0.06 && tooLow(g) ? 'Too low to boil. Turn it up.' : 'Bring the water to a gentle boil.',
         wild: 'Too wild! Turn the knob down.',
         calm: 'Too calm. Turn the knob up a little.',
         gentle: 'Gentle bubbles. Hold it there!',
       })[mood(g)],
     button: 'Boil it for me', press: (g) => { g.autoBoil = true; g.pot.helped = true; },
-    why: 'Boiling water stays at 212°F. Wild bubbles only splash more.',
-    shot: { yaw: -0.14, lift: 0.5, r: 7, up: 0.075, at: [0.05, 1.3, 0.35] }, big: 'water', done: (g) => g.pot.hold >= 1,
+    why: 'A bigger flame heats it faster, but boiling water never gets hotter than 212°F.',
+    shot: { yaw: -0.14, lift: 0.5, r: 7, up: 0.075, at: [0.05, 1.3, 0.35] }, big: 'water', arrow: 'knob', done: (g) => g.pot.hold >= 1,
   },
   {
     id: 'egg', cheer: 'It’s in!', title: 'Lower in an egg', say: () => 'Drag an egg into the water.', button: 'Drop it in for me', press: (g) => g.toss(),

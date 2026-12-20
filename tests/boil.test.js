@@ -49,6 +49,22 @@ test('turning it off by mistake can always be recovered', () => {
   assert.ok(r.won && r.t < 30, JSON.stringify(r));
 });
 
+test('High heats much faster than Boil, and Low never gets there', () => {
+  const time = (knob) => {
+    let reached = null;
+    play((g, t) => {
+      if (reached === null && g.waterF >= 211) reached = t;
+      return knob;
+    }, { limit: 25 });
+    return reached;
+  };
+  const high = time(1);
+  const boil = time(0.6);
+  if (process.env.SHOW) console.log('seconds to boil: High', high?.toFixed(1), ' Boil', boil?.toFixed(1), ' Low', time(0.3));
+  assert.ok(high < 5 && boil > high * 1.6 && boil < 9.5, `${high} ${boil}`);
+  assert.equal(time(0.3), null);
+});
+
 test('leaving it on High never wins and keeps spitting', () => {
   const r = play(() => 1, { limit: 20 });
   assert.ok(!r.won && r.spills > 10, JSON.stringify(r));

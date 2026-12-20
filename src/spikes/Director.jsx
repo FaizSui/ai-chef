@@ -99,7 +99,7 @@ export function Pointers({ game, kind, svg }) {
     const ring = el.querySelector(':scope > circle');
     if (kind === 'knob') {
       // a curved arrow around the knob, the way it turns
-      el.classList.toggle('is-shown', !game.moving && !game.turning);
+      el.classList.toggle('is-shown', !game.moving && !game.turning && game.heat < 0.06);
       ring.setAttribute('cx', -999);
       const [cx, cy] = px(v.a.copy(game.knobPos));
       const [ex] = px(v.b.copy(game.knobPos).setX(0.76));

@@ -97,7 +97,7 @@ const START = { eggs: LATE ? 1 : 0, cook: Number(params.get('cook')) || 0 };
 const DPR = { low: 1, medium: 1.25, high: 2 };
 
 export default function PotSpike() {
-  const [heat, setHeat] = useState(() => Number(params.get('heat') ?? (FIRST === at('boil') ? 1 : FIRST > at('boil') ? 0.45 : 0)));
+  const [heat, setHeat] = useState(() => Number(params.get('heat') ?? (FIRST > at('boil') ? 0.45 : 0)));
   const [quality, setQuality] = useState(FORCED_QUALITY ?? 'high');
   const [sheet, setSheet] = useState(null);
   const [ready, setReady] = useState(false);
@@ -269,7 +269,7 @@ export default function PotSpike() {
   // Back to a cold pot, for another try at the flame medal.
   const relight = () => {
     game.audio.press();
-    travel('light', () => {
+    travel('boil', () => {
       game.replay = true;
       setResult(null);
       setWon({});
@@ -466,7 +466,7 @@ export default function PotSpike() {
         </p>
       </aside>
 
-      {playing && index >= at('light') && index <= at('lift') && (
+      {playing && index >= at('boil') && index <= at('lift') && (
         <label className="sim-burner">
           Burner heat
           <input type="range" min="0" max="1" step="0.05" value={heat} aria-valuetext={level} onChange={(e) => setHeat(+e.target.value)} />

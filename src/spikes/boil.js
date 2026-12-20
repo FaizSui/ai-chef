@@ -24,12 +24,17 @@ export function mood(g) {
   return v > GENTLE[1] ? 'wild' : v < GENTLE[0] ? 'calm' : 'gentle';
 }
 
+// The hottest the water can get at this setting.
+const holdsAt = (g, heat) => (heat < 0.06 ? 75 : Math.min(212, 145 + heat * 160 * Math.max(1, g.pot.soak)));
+/** Warm, but this flame will never bring it to a boil. */
+export const tooLow = (g) => holdsAt(g, g.heat) < 211 && g.waterF > holdsAt(g, g.heat) - 25;
+
 /** Advance the water by dt seconds. `heat` is the knob, 0 to 1. */
 export function stepBoil(g, heat, dt) {
   const b = g.pot;
   const playing = g.step === 'boil' && !g.moving;
-  const holds = heat < 0.06 ? 75 : Math.min(212, 145 + heat * 160 * Math.max(1, b.soak));
-  const up = (6 + 22 * heat) * (g.step === 'boil' && g.moving ? 0.4 : 1);
+  const holds = holdsAt(g, heat);
+  const up = 2.5 + 30 * heat ** 1.35; // degrees a second: High is about twice as fast as Boil
   g.waterF += Math.max((g.step === 'boil' ? -3 : -13) * dt, // a full pot cools slowly
     Math.min(up * dt, holds - g.waterF));
 
