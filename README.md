@@ -54,6 +54,7 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `Director.jsx`: the camera moves and the drag arrow. `Table.jsx`: the ice bath and plate.
 - `PotSpike.jsx`: the page and 3D pot. `Monitor.jsx`: the live graph.
 - `boil.js`: how the pot answers the burner, and the keep-it-gentle game. `tests/boil.test.js` plays it with quick, slow and careless hands.
+- `medals.js`: the rules for the Flame, Timing and Peel medals. `Medal.jsx`: how they look and fly into the tray.
 - `Peel.jsx`: cracking and peeling. The shell is split into jagged cells; a tap cracks the ones near it, a swipe sends them flying.
 - `Jug.jsx`: the jug, the water that stays level inside it, and the stream. `Stove.jsx`: the stove, its knob and the thermometer.
 - `Eggs.jsx`: picking up, cooking and opening eggs. `water.js`: the water. `GlassPot.jsx`: the see-through pot.

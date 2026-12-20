@@ -256,6 +256,8 @@ export function Peel({ game }) {
       dent: 0,
       turnAt: null, // when to roll the egg over
       taps: 0,
+      swipes: 0, // counted for the medal
+      helped: false,
       drag: null, // where the finger last was, while it's turning the egg
       missed: 0, // how long you've been swiping without reaching any shell
       dentAt: new Array(DENTS).fill(0),
@@ -266,7 +268,7 @@ export function Peel({ game }) {
       box: new THREE.Object3D(),
     };
     state.reset = () => {
-      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, last: null, readyAt: Infinity, dent: 0, turnAt: null, taps: 0, drag: null, missed: 0 });
+      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, last: null, readyAt: Infinity, dent: 0, turnAt: null, swipes: 0, helped: false, taps: 0, drag: null, missed: 0 });
       state.taken.fill(false);
       state.crumbs.forEach((o) => (o.life = 0));
       uniforms.dents.value.forEach((d) => d.set(0, 0, 0, 0));
@@ -369,6 +371,7 @@ export function Peel({ game }) {
 
   game.peelForMe = () => {
     c.auto = true;
+    c.helped = true;
     c.touched = true;
   };
 
@@ -523,7 +526,6 @@ export function Peel({ game }) {
     const middle = egg.current.position.clone().project(camera);
     const side = egg.current.position.clone().add(new THREE.Vector3(0.24, 0, 0)).project(camera);
     c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, radius: Math.max(30, Math.abs(side.x - middle.x) * 0.5 * size.width), onEgg };
-    c.missed = c.time;
   };
 
   const at = (ev) => {
@@ -578,7 +580,10 @@ export function Peel({ game }) {
               c.last = null;
               grip(ev, true);
               if (c.phase === 'crack') crack(at(ev));
-              else swipe(ev);
+              else {
+                if (c.phase === 'peel') c.swipes += 1;
+                swipe(ev);
+              }
             }}
             onPointerMove={(ev) => {
               if (!egg.current.visible || c.phase !== 'peel' || c.auto) return;

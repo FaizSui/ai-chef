@@ -65,7 +65,7 @@ export const STEPS = [
         calm: 'Too calm. Turn the knob up a little.',
         gentle: 'Gentle bubbles. Hold it there!',
       })[mood(g)],
-    button: 'Boil it for me', press: (g) => { g.autoBoil = true; },
+    button: 'Boil it for me', press: (g) => { g.autoBoil = true; g.pot.helped = true; },
     why: 'Boiling water stays at 212°F. Wild bubbles only splash more.',
     shot: { yaw: -0.14, lift: 0.5, r: 7, up: 0.075, at: [0.05, 1.3, 0.35] }, big: 'water', done: (g) => g.pot.hold >= 1,
   },
@@ -110,6 +110,6 @@ export const STEPS = [
     why: 'Once egg turns firm, cooling it can’t turn it back.',
     shot: { yaw: 0.02, lift: 1.15, r: 2.8, at: [2.5, 0.32, 3.2], tall: { r: 3.2, up: 0.07 } }, arrow: 'split', done: (g) => focus(g)?.state === 'open',
   },
-  { id: 'result', big: 'result', shot: { yaw: 0.02, lift: 0.92, r: 2.9, at: [2.5, 0.36, 3.12], side: 0.12, tall: { r: 3.3, up: 0.14 } } },
+  { id: 'result', big: 'result', shot: { yaw: 0.02, lift: 0.92, r: 2.9, at: [2.5, 0.36, 3.12], side: 0.12, tall: { r: 3.3, up: 0.17 } } },
 ];
 export const COUNT = STEPS.length - 2; // the start and the result aren't numbered

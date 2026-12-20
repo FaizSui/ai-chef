@@ -15,7 +15,7 @@ const smooth = (x, a, b) => {
 };
 const toward = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
-export const freshBoil = () => ({ soak: 0.8, boiled: false, hold: 0, spills: 0, spillIn: 0.25, time: 0 });
+export const freshBoil = () => ({ helped: false, soak: 0.8, boiled: false, hold: 0, spills: 0, spillIn: 0.25, time: 0 });
 
 export function mood(g) {
   // once it has boiled, cooler water just means: turn it back up

@@ -1554,8 +1554,9 @@ button.button:disabled {
 }
 
 .sim-card.is-result {
+  top: max(22svh, 130px);
   grid-template-columns: minmax(0, 1fr);
-  max-height: 68svh;
+  max-height: 76svh;
   overflow-y: auto;
 }
 
@@ -2122,6 +2123,102 @@ button.button:disabled {
   font-weight: 750;
 }
 
+/* medals */
+.sim-tray {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.sim-tray span,
+.sim-tray svg {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.sim-tray + .sim-sound {
+  margin-left: 0;
+}
+
+.sim-pop {
+  position: absolute;
+  z-index: 6;
+  top: 40%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.sim-pop svg {
+  width: clamp(120px, 15vw, 168px);
+  filter: drop-shadow(0 10px 14px rgba(4, 20, 24, 0.45));
+}
+
+.sim-pop p {
+  display: grid;
+  justify-items: center;
+  padding: 8px 18px 10px;
+  border-radius: 14px;
+  background: #182125;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.sim-pop b {
+  font-family: var(--loud);
+  font-size: 1.625rem;
+  font-weight: 400;
+  color: var(--yolk);
+}
+
+.sim-won {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.sim-won li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  line-height: 1.2;
+}
+
+.sim-won svg {
+  width: 46px;
+}
+
+.sim-won b {
+  margin-top: 5px;
+  font-size: 0.9375rem;
+  font-weight: 750;
+}
+
+.sim-won span {
+  font-size: 0.8125rem;
+}
+
+.sim-page .sim-relight {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  border: 2px solid rgba(251, 241, 224, 0.45);
+  border-radius: 12px;
+  background: none;
+  font-weight: 700;
+  color: inherit;
+}
+
 /* beside the thermometer, not behind it */
 @media (min-width: 821px) and (min-aspect-ratio: 11/10) {
   .at-boil .sim-big {
@@ -2342,9 +2439,59 @@ button.button:disabled {
     font-size: min(17vw, 10svh);
   }
 
+  /* keep it short, so the opened egg stays in view */
   .sim-card.is-result {
     top: auto;
-    bottom: 20px;
+    bottom: 12px;
+    padding-top: 10px;
+  }
+
+  .sim-card.is-result .sim-card-say {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .sim-card.is-result .sim-card-why {
+    display: none;
+  }
+
+  .sim-carry,
+  .sim-won,
+  .sim-goals {
+    margin-top: 8px;
+  }
+
+  .sim-won svg {
+    width: 34px;
+  }
+
+  .sim-won b {
+    margin-top: 2px;
+  }
+
+  .sim-page .sim-relight {
+    margin-top: 8px;
+  }
+
+  .sim-page .sim-goals button {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 6px;
+    padding: 7px 2px 6px;
+  }
+
+  .sim-page .sim-goals svg {
+    width: 20px;
+  }
+
+  .sim-page .sim-goals b {
+    margin-top: 0;
+    font-size: 1.0625rem;
+  }
+
+  .sim-page .sim-goals span {
+    grid-column: 1 / -1;
   }
 
   .sim-side {

@@ -145,6 +145,14 @@ export function createAudio() {
       burst(t, 'bandpass', 900, 2600, 0.07, 0.5);
       burst(t + 0.12, 'highpass', 5200, 3000, 0.5, 0.3);
     }),
+    /** A medal landing in the tray: brighter metal rings higher. */
+    medal: (grade) =>
+      play((t) => {
+        const f = { gold: 1320, silver: 1100, bronze: 880 }[grade];
+        tone(t, f, f, 0.5, 0.2, 'triangle');
+        tone(t, f * 2.76, f * 2.76, 0.28, 0.07);
+        if (grade === 'gold') tone(t + 0.09, f * 1.5, f * 1.5, 0.5, 0.18, 'triangle');
+      })(),
     clean: play((t) => [784, 1175, 1568].forEach((f, i) => tone(t + 0.2 + i * 0.07, f, f, 0.3, 0.2, 'triangle'))),
     tick: play((t) => burst(t, 'bandpass', 3200, 1800, 0.018, 0.7, 2)),
     press: play((t) => {

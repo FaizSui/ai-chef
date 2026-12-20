@@ -10,8 +10,10 @@ import { Eggs, EGG_COUNT } from './Eggs.jsx';
 import { Probe } from './Probe.jsx';
 import { Monitor } from './Monitor.jsx';
 import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
+import { allGold, flameMedal, MEDALS, peelMedal, timingMedal } from './medals.js';
+import { Medal, MedalPop, MedalTray } from './Medal.jsx';
 import { BoilGauge, Director, Pointers } from './Director.jsx';
-import { SOAKED, steady, stepBoil } from './boil.js';
+import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
 import { Jug } from './Jug.jsx';
 import { Peel } from './Peel.jsx';
@@ -114,6 +116,13 @@ export default function PotSpike() {
   const [leaving, setLeaving] = useState(false); // the words fade out just before the camera goes
   const [goal, setGoal] = useState('jammy');
   const [records, setRecords] = useState({});
+  const [won, setWon] = useState(() => (FIRST > at('boil') ? { flame: { grade: 'silver', note: '2 spills' } } : {})); // medals: { flame: { grade, note }, ... }
+  const [popping, setPopping] = useState(null); // the one being shown off
+  const award = (id, medal) => {
+    setWon((old) => ({ ...old, [id]: medal }));
+    setPopping(id);
+    game.audio.medal(medal.grade);
+  };
   const [result, setResult] = useState(null);
   const [say, setSay] = useState('');
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
@@ -187,13 +196,15 @@ export default function PotSpike() {
   useEffect(() => {
     if (!done || STILL) return undefined;
     game.audio.camera();
+    if (step.id === 'boil') award('flame', flameMedal(game.pot));
+    if (step.id === 'peel') award('peel', peelMedal(game.peel));
     const timer = setTimeout(
       () => {
         let next = STEPS[index + 1];
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { lift: 0, open: 0, watch: 1050, peel: 450 }[step.id] ?? 600
+      { lift: 0, open: 0, watch: 1050, peel: 500, boil: 900 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,8 +253,12 @@ export default function PotSpike() {
         if (!reduced) game.celebrate(result.pos);
       } else game.audio.miss();
     }, reduced ? 50 : 1150);
-    return () => clearTimeout(timer);
-  }, [step.id, result, game]);
+    const medal = setTimeout(() => award('timing', timingMedal({ goal, right: result.right, liftF: result.lift })), 1900);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(medal);
+    };
+  }, [step.id, result, game]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // When the shot settles, keyboard players can act without tabbing through the header.
   useEffect(() => {
@@ -251,12 +266,27 @@ export default function PotSpike() {
     const action = document.querySelector('.sim-say button:enabled, .sim-thermal.is-spotlit, .sim-goals button');
     if (action && !document.activeElement?.matches('input, .sim-sound:focus-visible')) action.focus({ preventScroll: true });
   }, [step.id, moving, done]);
+  // Back to a cold pot, for another try at the flame medal.
+  const relight = () => {
+    game.audio.press();
+    travel('light', () => {
+      game.replay = true;
+      setResult(null);
+      setWon({});
+      game.reset();
+      game.pot = freshBoil();
+      game.waterF = 70;
+      game.boil.current = 0;
+      setHeat(0);
+    });
+  };
   const again = (kind) => {
     game.audio.press();
     travel('egg', () => {
       setGoal(kind);
       game.replay = true;
       setResult(null);
+      setWon(({ flame }) => ({ flame })); // same pot, new egg
       game.reset();
     });
   };
@@ -285,7 +315,7 @@ export default function PotSpike() {
             <i key={i} />
           ))}
         </span>
-        {!numbers && !moving && <span key={step.id}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? result?.title : ''}</span>}
+        {!numbers && !moving && <span key={step.id + (allGold(won) && !popping)}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? (allGold(won) && !popping ? 'Triple gold!' : result?.title) : ''}</span>}
       </div>
 
       <div className="sim-canvas">
@@ -363,10 +393,12 @@ export default function PotSpike() {
             ))}
           </ol>
         )}
+        {step.id !== 'start' && <MedalTray won={won} flying={popping} />}
         <button type="button" className="sim-sound" aria-pressed={!muted} onClick={() => setMuted(game.audio.toggle())}>
           {muted ? 'Sound off' : 'Sound on'}
         </button>
       </header>
+      {popping && <MedalPop key={popping} kind={popping} medal={won[popping]} onLand={() => setPopping(null)} />}
 
       {step.id === 'start' && (
         <div className="sim-start">
@@ -396,6 +428,20 @@ export default function PotSpike() {
           <h2>{result.kind} · {result.time}</h2>
           <p className="sim-card-say">{result.why} {result.retry}</p>
           <p className="sim-carry">Middle at lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
+          <ul className="sim-won">
+            {MEDALS.map(({ id, name }) => (
+              <li key={id}>
+                <Medal kind={id} grade={popping === id ? undefined : won[id]?.grade} />
+                <b>{name}</b>
+                <span>{won[id]?.note ?? ' '}</span>
+              </li>
+            ))}
+          </ul>
+          {won.flame && won.flame.grade !== 'gold' && (
+            <button type="button" className="sim-relight" onClick={relight}>
+              Try the flame again
+            </button>
+          )}
           <p className="sim-card-why">
             {Object.keys(records).length === 3 ? 'All three! Same egg, different times.' : `${Object.keys(records).length} of 3 cooked to order. Pick an egg.`}
           </p>
