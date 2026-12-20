@@ -3,6 +3,7 @@
 // divided by its radius, the Minnaert formula) and rises as it nears the surface.
 
 const KEY = 'aichef:muted';
+const VOLUME = 0.42; // everything goes through this; 1 is far too loud
 
 export function createAudio() {
   let ctx = null;
@@ -22,7 +23,7 @@ export function createAudio() {
     ctx = new AC();
     const limiter = ctx.createDynamicsCompressor();
     out = ctx.createGain();
-    out.gain.value = muted ? 0 : 0.8;
+    out.gain.value = muted ? 0 : VOLUME;
     out.connect(limiter).connect(ctx.destination);
 
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -95,7 +96,7 @@ export function createAudio() {
       muted = !muted;
       localStorage.setItem(KEY, muted ? '1' : '0');
       start();
-      out?.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.03);
+      out?.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.03);
       return muted;
     },
     /** Call every frame: keeps the gas and the boil sounding like what's on screen. */

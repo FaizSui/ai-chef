@@ -2,19 +2,20 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { FLOOR_Y, POT_H, POT_Y, SURFACE_Y, WATER_Y } from './dims.js';
+import { H, MID, pourTilt, SPOUT as LIP, waterLevel } from './jugwater.js';
 
 // A glass jug you pick up and pour from. The water inside stays level when the
 // jug tips, sloshes when you move it, and leaves as a falling stream that fills
 // the pot.
 
-const H = 1.12;
-const MID = H / 2; // the jug turns around its middle
-const SPOUT = new THREE.Vector3(-0.7, MID - 0.02, 0);
-const OVER = POT_Y + POT_H + 0.78; // height of the jug's middle while pouring
+const SPOUT = new THREE.Vector3(LIP.x, LIP.y, 0);
+const OVER = POT_Y + POT_H + 0.82; // height of the jug's middle while pouring
 const POUR_SECONDS = 4;
 const GRAVITY = 7;
-const SEG = 22;
-const AROUND = 10;
+const SEG = 34;
+const INSIDE = 5; // the first rings lie inside the jug, sliding over the lip
+const AROUND = 16;
+const DRIPS = 5;
 
 // Pull the rim out into a pouring lip on the -x side.
 function addLip(geometry) {
@@ -95,28 +96,52 @@ function makeLiquid(side, uniforms) {
   });
 }
 
-// Falling water: clear in the middle, bright where it curves away, with streaks
-// of light sliding down it.
+// Falling water. Its pattern is tied to the moment each bit left the jug, so it
+// travels and stretches with the water instead of sliding over it.
 function makeStream() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: { time: { value: 0 } },
-    side: THREE.DoubleSide,
-    vertexShader: vertex,
+    side: THREE.FrontSide,
+    vertexShader: /* glsl */ `
+      attribute vec2 along; // angle around the stream (0 to 1), seconds since it left the lip
+      varying vec3 vN;
+      varying vec3 vW;
+      varying vec2 vAlong;
+      void main() {
+        vN = normalize(normal);
+        vW = position;
+        vAlong = along;
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+      }`,
     fragmentShader: /* glsl */ `
       uniform float time;
       varying vec3 vN;
       varying vec3 vW;
+      varying vec2 vAlong;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
       void main() {
         vec3 ray = normalize(vW - cameraPosition);
         vec3 n = normalize(vN);
-        float facing = abs(dot(n, ray));
-        float edge = pow(clamp(1.0 - facing, 0.0, 1.0), 1.5);
-        float streak = smoothstep(0.55, 0.95, sin(vW.y * 13.0 + time * 26.0 + n.x * 3.0) * 0.5 + 0.5) * smoothstep(0.2, 0.7, facing);
-        vec3 c = mix(vec3(0.34, 0.78, 0.86), vec3(0.05, 0.42, 0.55), edge);
-        c = mix(c, vec3(0.95, 1.1, 1.1), max(streak * 0.55, smoothstep(0.35, 0.6, n.x * -0.6 + n.y * 0.2 + n.z * 0.55) * 0.75));
-        gl_FragColor = vec4(c, 0.78 + 0.2 * edge);
+        float left = time - vAlong.y; // when this bit of water left the jug
+        // soft dents in the surface, which is what makes the light wander
+        float a = noise(vec2(n.z * 2.6 + 7.0, left * 9.0));
+        float b = noise(vec2(n.z * 5.0 + 31.0, left * 17.0));
+        n = normalize(n + vec3(0.0, a - 0.5, (b - 0.5) * 1.1) * 0.55);
+        float facing = clamp(abs(dot(n, ray)), 0.0, 1.0);
+        float edge = pow(1.0 - facing, 2.0);
+        vec3 bounce = reflect(ray, n);
+        float window = smoothstep(0.72, 0.93, dot(bounce, normalize(vec3(-0.62, 0.45, 0.64))));
+        float sky = smoothstep(0.55, 0.95, dot(bounce, normalize(vec3(0.5, 0.75, 0.42))));
+        vec3 c = mix(vec3(0.4, 0.78, 0.86), vec3(0.03, 0.3, 0.42), min(1.0, edge * 1.5));
+        c = mix(c, vec3(1.25, 1.3, 1.3), max(window, sky * 0.5));
+        gl_FragColor = vec4(c, clamp(0.5 + 0.6 * edge + 0.7 * max(window, sky * 0.5), 0.0, 0.95));
       }`,
   });
 }
@@ -127,6 +152,7 @@ function buildParts() {
   const flow = new THREE.BufferGeometry();
   flow.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * AROUND * 3), 3));
   flow.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((SEG + 1) * AROUND * 3), 3));
+  flow.setAttribute('along', new THREE.BufferAttribute(new Float32Array((SEG + 1) * AROUND * 2), 2));
   const index = [];
   for (let i = 0; i < SEG; i++) {
     for (let j = 0; j < AROUND; j++) {
@@ -151,6 +177,7 @@ function buildParts() {
     blue: new THREE.MeshPhysicalMaterial({ color: '#2a63b0', roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.12 }),
     ink: new THREE.MeshBasicMaterial({ color: '#f6fbff', transparent: true, opacity: 0.9 }),
     water: makeStream(),
+    drip: new THREE.MeshPhysicalMaterial({ color: '#c9eef1', roughness: 0.03, clearcoat: 1, transparent: true, opacity: 0.8 }),
   };
 }
 
@@ -158,6 +185,7 @@ export function Jug({ game }) {
   const { camera, gl, size, pointer } = useThree();
   const group = useRef();
   const stream = useRef();
+  const drips = useRef([]);
   const tall = size.width / size.height < 1.1;
   const parts = useMemo(buildParts, []);
   const s = useMemo(
@@ -172,7 +200,11 @@ export function Jug({ game }) {
       sloshV: new THREE.Vector2(),
       head: 0, // the stream runs from tail to head, in seconds of falling
       tail: 0,
-      width: 0,
+      supply: 0, // how much water is in the stream
+      linger: 0, // stays over the pot a moment for the last drops
+      drips: Array.from({ length: DRIPS }, () => ({ wait: 0, on: false, p: new THREE.Vector3(), v: 0 })),
+      center: Array.from({ length: SEG + 1 }, () => new THREE.Vector3()),
+      t1: new THREE.Vector3(),
       spatter: 0,
       ray: new THREE.Raycaster(),
       t: new THREE.Vector3(),
@@ -213,7 +245,8 @@ export function Jug({ game }) {
     s.away += ((wanted || s.mode !== 'home' ? 0 : 1) - s.away) * (1 - Math.exp(-dt * (wanted ? 4 : 2.2)));
     group.current.visible = s.away < 0.97;
     game.jug = s;
-    if (game.fill >= 1 && s.mode !== 'home') {
+    if (game.fill >= 1 && s.mode !== 'home' && (s.linger += dt) > 0.75) {
+      s.linger = 0;
       s.mode = 'home';
       gl.domElement.style.cursor = '';
     }
@@ -238,10 +271,12 @@ export function Jug({ game }) {
     s.pos.addScaledVector(s.vel, dt);
 
     // --- tipping: starts over the pot, and an emptier jug has to tip further ---
-    const spill = 0.62 + 0.62 * game.fill;
+    const left = 1 - game.fill;
+    const pours = pourTilt(left);
     const near = s.mode === 'home' ? 0 : (1 - THREE.MathUtils.smoothstep(s.pos.x, 1.3, 1.95)) * THREE.MathUtils.smoothstep(s.pos.y, OVER - 0.5, OVER - 0.12);
-    s.tilt += (near * (spill + 0.16) - s.tilt) * (1 - Math.exp(-dt * 5));
-    const flow = near > 0 && game.fill < 1 ? THREE.MathUtils.clamp((s.tilt - spill) / 0.14, 0, 1) : 0;
+    // near the end it's tipped right up, to get the last of it out
+    s.tilt += (near * (pours + 0.11 + 0.22 * game.fill * game.fill) - s.tilt) * (1 - Math.exp(-dt * 5));
+    const flow = near > 0 && game.fill < 1 ? THREE.MathUtils.clamp((s.tilt - pours) / 0.1, 0, 1) : 0;
     group.current.position.set(s.pos.x + s.away * 6, s.pos.y, s.pos.z);
     group.current.rotation.set(0, 0, s.tilt - THREE.MathUtils.clamp(s.vel.x * 0.035, -0.12, 0.12));
     group.current.updateMatrixWorld();
@@ -253,56 +288,100 @@ export function Jug({ game }) {
     s.slosh.x = THREE.MathUtils.clamp(s.slosh.x, -0.3, 0.3);
     s.slosh.y = THREE.MathUtils.clamp(s.slosh.y, -0.3, 0.3);
     s.tip.copy(SPOUT).applyMatrix4(group.current.matrixWorld);
-    const surface = parts.level.level.value.set(0, 0.95 - 0.78 * game.fill - MID, 0).applyMatrix4(group.current.matrixWorld);
-    if (s.tilt > 0.3) surface.y = Math.min(surface.y, s.tip.y + 0.02);
-    parts.level.up.value.set(s.slosh.x, 1, s.slosh.y).normalize();
+    // the real height of what's left, or far below everything once it's empty
+    parts.level.level.value.copy(group.current.position).y += waterLevel(left, group.current.rotation.z) ?? -9;
+    parts.level.up.value.set(s.slosh.x * (1 - 0.8 * flow), 1, s.slosh.y * (1 - 0.8 * flow)).normalize();
 
     // --- the stream ---
     const top = POT_Y + WATER_Y.value;
-    const fall = Math.sqrt((2 * Math.max(0.05, s.tip.y - top)) / GRAVITY);
+    const OUT = 0.42; // sideways speed as it leaves the lip
+    const DOWN = 0.3; // it's already sliding downhill by then
+    const drop = Math.max(0.05, s.tip.y - top);
+    const fall = (Math.sqrt(DOWN * DOWN + 2 * GRAVITY * drop) - DOWN) / GRAVITY;
     if (flow > 0.02) {
       if (s.tail > 0) s.head = s.tail = 0;
       s.head = Math.min(fall, s.head + dt);
     } else if (s.head > 0) {
+      // the jug stopped: the end of the stream lets go and falls too, and a few drops follow
+      if (s.tail === 0) s.drips.forEach((d, i) => Object.assign(d, { wait: 0.05 + i * i * 0.035 + Math.random() * 0.04, on: false }));
       s.head = Math.min(fall, s.head + dt);
       s.tail += dt;
       if (s.tail >= s.head) s.head = s.tail = 0;
     }
-    s.width += (0.045 + 0.07 * flow - s.width) * (1 - Math.exp(-dt * 8));
+    s.supply += (0.0045 + 0.0125 * flow - s.supply) * (1 - Math.exp(-dt * 6));
     const landing = s.head > 0 && s.head >= fall - 0.001;
-    const speed = 0.5 + 0.35 * flow;
     stream.current.visible = s.head > 0.005;
     parts.water.uniforms.time.value = t;
     if (stream.current.visible) {
       const pos = parts.flow.attributes.position;
       const nor = parts.flow.attributes.normal;
+      const along = parts.flow.attributes.along;
+      const attached = s.tail === 0;
+      const timeAt = (i) => (i <= INSIDE && attached ? 0 : THREE.MathUtils.lerp(s.tail, s.head, attached ? (i - INSIDE) / (SEG - INSIDE) : i / SEG));
       for (let i = 0; i <= SEG; i++) {
-        const time = THREE.MathUtils.lerp(s.tail, s.head, i / SEG);
-        const x = s.tip.x - speed * time;
-        const y = s.tip.y - 0.5 * GRAVITY * time * time;
-        const vy = -GRAVITY * time;
-        const len = Math.hypot(speed, vy);
-        const nx = -vy / len; // across the stream, in the plane it falls in
-        const ny = -speed / len;
-        const end = i === SEG && !landing ? 0.1 : 1;
-        const r = (s.width / Math.sqrt(1 + time * 2.4)) * end * (1 + 0.16 * Math.sin(time * 42 - t * 30) * Math.min(1, time * 5));
-        const flat = 1 + 0.9 * Math.exp(-time * 9); // a ribbon at the lip that pulls itself round as it falls
+        const p = s.center[i];
+        if (i < INSIDE && attached) {
+          // lying on the spout, coming from the water in the jug
+          const k = (INSIDE - i) / INSIDE;
+          p.set(s.tip.x + 0.2 * k, s.tip.y + 0.012 + 0.02 * k, s.tip.z);
+        } else {
+          const time = timeAt(i);
+          const sway = 0.012 * Math.sin((t - time) * 13) * Math.min(1, time * 3);
+          p.set(s.tip.x - OUT * time, s.tip.y + 0.012 - DOWN * time - 0.5 * GRAVITY * time * time, s.tip.z + sway);
+        }
+      }
+      for (let i = 0; i <= SEG; i++) {
+        const time = timeAt(i);
+        const p = s.center[i];
+        const along1 = s.t1.copy(s.center[Math.min(SEG, i + 1)]).sub(s.center[Math.max(0, i - 1)]).normalize();
+        const nx = -along1.y; // across the stream, in the plane it falls in
+        const ny = along1.x;
+        // the faster it falls, the thinner it gets, because the same water is spread over more length
+        const area = s.supply / Math.hypot(OUT, DOWN + GRAVITY * time);
+        const ends = (attached ? Math.min(1, 0.35 + i / INSIDE) : Math.min(1, i / 5)) * (landing ? 1 : Math.min(1, (SEG - i) / 4));
+        const r = Math.sqrt(area / Math.PI) * ends * (1 + 0.07 * Math.sin((t - time) * 21) * Math.min(1, time * 4));
+        // a wide sheet at the lip that draws itself into a round rope
+        const flat = 1 + 0.95 * Math.exp(-time * 7);
         for (let j = 0; j < AROUND; j++) {
           const a = (j / AROUND) * Math.PI * 2;
           const c = Math.cos(a);
           const q = Math.sin(a);
-          pos.setXYZ(i * AROUND + j, x + (nx * c * r) / flat, y + (ny * c * r) / flat, s.tip.z + q * r * flat);
-          nor.setXYZ(i * AROUND + j, nx * c, ny * c, q);
+          const k = i * AROUND + j;
+          pos.setXYZ(k, p.x + (nx * c * r) / flat, p.y + (ny * c * r) / flat, p.z + q * r * flat);
+          const l = Math.hypot(c * flat, q / flat) || 1;
+          nor.setXYZ(k, (nx * c * flat) / l, (ny * c * flat) / l, q / flat / l);
+          along.setXY(k, j / AROUND, time);
         }
       }
       pos.needsUpdate = true;
       nor.needsUpdate = true;
+      along.needsUpdate = true;
     }
+    s.drips.forEach((d, i) => {
+      const mesh = drips.current[i];
+      if (d.wait > 0 && (d.wait -= dt) <= 0 && s.tilt > 0.5 && s.tip.x < 0.8) {
+        d.on = true;
+        d.v = DOWN;
+        d.p.copy(s.tip);
+      }
+      if (d.on) {
+        d.v += GRAVITY * dt;
+        d.p.y -= d.v * dt;
+        d.p.x -= 0.16 * dt;
+        if (d.p.y < top) {
+          d.on = false;
+          game.spatter(d.p.x, d.p.z);
+        }
+        mesh.position.copy(d.p);
+        mesh.scale.set(1, 1 + Math.min(0.7, d.v * 0.2), 1);
+      }
+      mesh.visible = d.on;
+    });
     if (landing) {
-      const x = s.tip.x - speed * fall;
+      const x = s.tip.x - OUT * fall;
       if (game.fill < 1) game.fill = Math.min(1, game.fill + (dt / POUR_SECONDS) * Math.max(0.25, flow));
       WATER_Y.value = THREE.MathUtils.lerp(FLOOR_Y + 0.006, SURFACE_Y, game.fill);
-      s.spatter += dt * 30;
+      s.spatter += dt * (14 + 22 * flow);
       while (s.spatter > 1) {
         s.spatter -= 1;
         game.spatter(x + (Math.random() - 0.5) * 0.12, s.tip.z + (Math.random() - 0.5) * 0.12);
@@ -346,6 +425,11 @@ export function Jug({ game }) {
           <cylinderGeometry args={[0.72, 0.62, 1.35, 12]} />
         </mesh>
       </group>
+      {Array.from({ length: DRIPS }, (_, i) => (
+        <mesh key={i} ref={(o) => (drips.current[i] = o)} material={parts.drip} visible={false} renderOrder={27}>
+          <sphereGeometry args={[0.02 + (i % 3) * 0.004, 14, 10]} />
+        </mesh>
+      ))}
       <mesh ref={stream} geometry={parts.flow} material={parts.water} frustumCulled={false} renderOrder={27} visible={false} />
     </>
   );
