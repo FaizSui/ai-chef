@@ -82,9 +82,9 @@ export const STEPS = [
     shot: { yaw: 0.06, lift: 0.17, r: 5.7, at: [0, 1.25, 0], side: -0.04, tall: { r: 5.8, up: 0.07, at: [0, 1.15, 0] } }, big: 'clock', rate: (g) => g.waterF >= 210 && (g.autoHeat || g.heatPointer !== null) ? 1.8 : 0, done: (g) => focus(g)?.white >= 160,
   },
   {
-    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : 'Pull it out when the marker hits gold.'), button: 'Take it out', press: (g) => g.lift(),
+    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : 'Tap the egg when the marker hits gold.'), button: 'Take it out', press: (g) => g.lift(),
     why: 'Heat keeps moving toward the middle after you lift.',
-    shot: { yaw: -0.08, lift: 0.22, r: 6.1, at: [0.1, 1.3, 0], side: -0.04, tall: { r: 6.2, at: [0, 1.15, 0], up: 0.11 } }, big: 'clock', arrow: 'lift',
+    shot: { yaw: -0.08, lift: 0.22, r: 6.1, at: [0.1, 1.3, 0], side: -0.04, tall: { r: 6.2, at: [0, 1.15, 0], up: 0.11 } }, big: 'clock',
     rate: (g, goal) => g.waterF < 210 ? 0 : liftRate(focus(g)?.egg.T[0] ?? 0, GOALS[goal]), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),
   },
   {

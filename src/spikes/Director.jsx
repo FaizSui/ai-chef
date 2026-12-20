@@ -64,13 +64,6 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
   return null;
 }
 
-// How far the egg reaches on screen, in pixels.
-const edge = new THREE.Vector3();
-function eggReach(camera, size, pos) {
-  const x = edge.copy(pos).project(camera).x;
-  return Math.abs(edge.copy(pos).setX(pos.x + 0.52).project(camera).x - x) * 0.5 * size.width;
-}
-
 /** The bubble gauge, pinned to the front of the pot while you're keeping it gentle. */
 export function BoilGauge({ game, el }) {
   const at = useRef(0);
@@ -139,10 +132,7 @@ export function Pointers({ game, kind, svg }) {
     el.querySelector(':scope > circle').setAttribute('cx', a[0]);
     el.querySelector(':scope > circle').setAttribute('cy', a[1]);
     let d = '';
-    if (kind === 'lift') {
-      const x = a[0] + eggReach(camera, size, egg.pos) * 1.27 + 26;
-      d = `M${x} ${a[1] + 34}v-${Math.min(52, size.height * 0.065)}`; // stays clear of the timing bar
-    } else if (kind === 'split') {
+    if (kind === 'split') {
       d = `M${a[0] + 32} ${a[1]}h${Math.min(104, size.width * 0.26)}`;
     } else if (kind === 'egg') {
       const b = px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1));

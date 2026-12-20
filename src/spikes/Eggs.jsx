@@ -221,13 +221,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const move = (ev) => {
       const pull = game.gesture;
       if (!pull || pull.id !== ev.pointerId) return;
-      if (pull.egg) {
-        const amount = Math.abs(ev.clientX - pull.x) / pull.distance;
-        pull.egg.split = Math.min(1, Math.max(pull.egg.split, pull.start + amount));
-        return;
-      }
-      pull.progress = THREE.MathUtils.clamp((pull.y - ev.clientY) / pull.distance, 0, 1);
-      if (pull.progress === 1) game.lift();
+      const amount = Math.abs(ev.clientX - pull.x) / pull.distance;
+      pull.egg.split = Math.min(1, Math.max(pull.egg.split, pull.start + amount));
     };
     const release = (ev) => {
       if (ev.type === 'pointerup') move(ev);
@@ -279,14 +274,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const allowed = (game.step === 'egg' && e.state === 'home' && idle()) || (game.step === 'lift' && e.state === 'water');
     if (!allowed || game.moving || game.gesture) return;
     ev.stopPropagation();
-    gl.domElement.setPointerCapture?.(ev.pointerId);
-    gl.domElement.style.cursor = 'grabbing';
+    game.audio?.press();
     if (e.state === 'water') {
-      game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(70, size.height * 0.09), progress: 0 };
-      game.audio?.press();
+      game.lift(); // out on the press itself, so the timing is exactly when you tap
       return;
     }
-    game.audio?.press();
+    gl.domElement.setPointerCapture?.(ev.pointerId);
+    gl.domElement.style.cursor = 'grabbing';
     e.state = 'held';
     e.vel.set(0, 0, 0);
   };
@@ -352,11 +346,6 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (pos.y < bed) {
           if (vel.y < -0.5) game.audio?.clink();
           pos.y = bed;
-          vel.y = 0;
-        }
-        if (game.gesture) {
-          const pull = game.gesture.progress;
-          pos.y += (bed + 0.49 * pull * pull - pos.y) * Math.min(1, dt * 25);
           vel.y = 0;
         }
         const passed = dt * LAB_SPEED * game.rate;
@@ -533,7 +522,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       <mesh
         visible={false}
         onPointerDown={grab(i)}
-        onPointerOver={() => gl.domElement.style.cursor !== 'grabbing' && (gl.domElement.style.cursor = 'grab')}
+        onPointerOver={() => gl.domElement.style.cursor !== 'grabbing' && (gl.domElement.style.cursor = game.step === 'lift' ? 'pointer' : 'grab')}
         onPointerOut={() => gl.domElement.style.cursor !== 'grabbing' && (gl.domElement.style.cursor = '')}
       >
         <sphereGeometry args={[0.46, 12, 8]} />
