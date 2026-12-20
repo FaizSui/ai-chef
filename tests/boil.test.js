@@ -89,3 +89,19 @@ test('a knob left alone goes from gentle to wild as the pot soaks up heat', () =
 test('the water never passes 212°F', () => {
   assert.ok(play(() => 1, { limit: 20 }).waterF <= 212);
 });
+
+test('flame gold takes turning down before it boils; waiting to see wild bubbles is silver', async () => {
+  const { flameMedal } = await import('../src/spikes/medals.js');
+  const medal = (think) => {
+    const g = { step: 'boil', moving: false, waterF: 75, boil: { current: 0 }, pot: freshBoil(), spill() {} };
+    let knob = 1;
+    for (let t = 0; g.pot.hold < 1 && t < 40; t += 1 / 60) {
+      knob = Math.max(0, Math.min(1, think(g, t, knob)));
+      stepBoil(g, knob, 1 / 60);
+    }
+    return flameMedal(g.pot).grade;
+  };
+  assert.equal(medal((g, t, knob) => (g.waterF < 196 ? 1 : knob === 1 ? 0.45 : knob)), 'gold');
+  for (const delay of [0.2, 0.5]) assert.notEqual(medal(person(delay, 1)), 'gold', `reacting ${delay}s late`);
+  assert.equal(medal((g) => steady(g)), 'gold');
+});

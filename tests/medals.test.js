@@ -12,6 +12,8 @@ test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
   assert.equal(flameMedal({ spills: 12 }).grade, 'bronze');
   assert.equal(flameMedal({ spills: 0, helped: true }).grade, 'silver');
   assert.equal(flameMedal({ spills: 1 }).note, '1 spill');
+  assert.equal(flameMedal({ spills: 0, wild: 1.2 }).grade, 'silver');
+  assert.equal(flameMedal({ spills: 0, wild: 0.1 }).grade, 'gold');
 });
 
 test('peel: fewer swipes is better', () => {

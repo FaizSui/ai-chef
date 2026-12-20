@@ -15,7 +15,7 @@ const smooth = (x, a, b) => {
 };
 const toward = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
-export const freshBoil = () => ({ helped: false, soak: 0.8, boiled: false, hold: 0, spills: 0, spillIn: 0.25, time: 0 });
+export const freshBoil = () => ({ helped: false, soak: 0.8, boiled: false, hold: 0, spills: 0, spillIn: 0.25, time: 0, wild: 0 });
 
 export function mood(g) {
   // once it has boiled, cooler water just means: turn it back up
@@ -46,6 +46,7 @@ export function stepBoil(g, heat, dt) {
   if (!playing || b.hold >= 1) return;
   // quiet help: the longer you've been trying, the faster the gentle moments count
   if (b.boiled) b.time += dt;
+  if (b.boiled && g.boil.current > GENTLE[1]) b.wild += dt; // for the medal: gold never gets here
   if (mood(g) === 'gentle') b.hold = Math.min(1, b.hold + ((1 + Math.max(0, b.time - 5) * 0.25) * dt) / HOLD);
   if (g.boil.current > WILD && g.waterF > 205) {
     b.spillIn -= dt;

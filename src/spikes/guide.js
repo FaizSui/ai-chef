@@ -49,10 +49,10 @@ export const STEPS = [
   },
   {
     id: 'boil', title: 'Bring the water to a gentle boil',
-    cheer: (g) => (g.pot.spills ? 'Got it under control!' : 'Not a drop spilled!'),
+    cheer: (g) => (g.pot.spills || g.pot.wild >= 0.25 ? 'Got it under control!' : 'Never got wild!'),
     say: (g) =>
       ({
-        heating: g.heat >= 0.06 && tooLow(g) ? 'Too low to boil. Turn it up.' : 'Bring the water to a gentle boil.',
+        heating: g.heat >= 0.06 && tooLow(g) ? 'Too low to boil. Turn it up.' : g.waterF > 185 && g.heat > 0.7 ? 'Almost boiling. Bubbles lag, so turn down early!' : 'Bring the water to a gentle boil.',
         wild: 'Too wild! Turn the knob down.',
         calm: 'Too calm. Turn the knob up a little.',
         gentle: 'Gentle bubbles. Hold it there!',

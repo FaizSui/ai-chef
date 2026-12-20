@@ -15,7 +15,9 @@ const SCALE = 0.32; // same size as the eggs in Eggs.jsx
 const BARE = 0.965; // the egg under the shell is a little smaller
 const TAPS = 3; // the third tap cracks whatever is left
 const SPREAD = [1.05, 1.5, 4]; // how far the cracks run on each tap, as an angle in radians
-const LEFTOVERS = 5; // once this few are left, they fall off by themselves
+const LEFTOVERS = 3; // once this few are left, they fall off by themselves
+const REACH = Math.cos(0.8); // a swipe only lifts shell this close (an angle) to where the finger crossed
+const STRIPS = 4; // most strips one swipe can pull
 const FLIGHT = 0.5;
 const LIFT = 0.13; // a piece hinges up off the egg before it lets go
 const THICK = 0.015; // real shell is thinner, but then you couldn't see its edge
@@ -393,13 +395,15 @@ export function Peel({ game }) {
 
       // Consume strokes at a steady pace even if the browser sent just one move.
       if (c.phase === 'peel' && !c.auto && c.strips.length && c.time >= c.next) {
-        const { point, dir } = c.strips.shift();
-        const closest = (p) => seeds.reduce((best, seed, i) =>
-          wants(i) && (best < 0 || seed.dot(p) > seeds[best].dot(p)) ? i : best, -1);
-        const i = closest(point);
+        const { point, dir, stroke, last } = c.strips.shift();
+        const closest = (p, reach = -2) => seeds.reduce((best, seed, i) =>
+          wants(i) && seed.dot(p) >= reach && (best < 0 || seed.dot(p) > seeds[best].dot(p)) ? i : best, -1);
+        // only the shell under the finger; a swipe that found none at all still gets one piece, so nobody gets stuck
+        const i = closest(point, last && !stroke.got ? -2 : REACH);
         if (i >= 0) {
+          stroke.got++;
           pull(i, dir);
-          const neighbor = closest(seeds[i]);
+          const neighbor = closest(seeds[i], REACH);
           if (neighbor >= 0) pull(neighbor, dir);
         }
         c.next = c.time + 0.055;
@@ -519,11 +523,11 @@ export function Peel({ game }) {
       const dy = ev.clientY - drag.y;
       drag.x = ev.clientX;
       drag.y = ev.clientY;
-      if (c.phase === 'peel' && !c.auto && drag.strips < 4) {
+      if (c.phase === 'peel' && !c.auto && drag.onEgg && drag.strips < STRIPS) {
         drag.distance += Math.hypot(dx, dy);
         const dir = new THREE.Vector3(dx, 0, dy).normalize();
-        while (drag.strips < 4 && drag.distance >= drag.strips * drag.radius * 0.3) {
-          c.strips.push({ point: drag.point, dir });
+        while (drag.strips < STRIPS && drag.distance >= drag.strips * drag.radius * 0.35) {
+          c.strips.push({ point: drag.point.clone(), dir, stroke: drag.stroke });
           drag.strips++;
         }
       }
@@ -532,7 +536,10 @@ export function Peel({ game }) {
     };
     const end = (ev) => {
       if (ev.type === 'pointerup') move(ev);
-      if (c.drag && (ev.type === 'blur' || ev.pointerId === c.drag.id)) c.drag = null;
+      if (c.drag && (ev.type === 'blur' || ev.pointerId === c.drag.id)) {
+        if (c.drag.onEgg && c.phase === 'peel') c.strips.push({ point: c.drag.point.clone(), dir: null, stroke: c.drag.stroke, last: true });
+        c.drag = null;
+      }
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
@@ -552,13 +559,13 @@ export function Peel({ game }) {
     const radius = Math.max(30, Math.abs(side.x - middle.x) * 0.5 * size.width);
     const point = onEgg ? directionOf(roller.current.worldToLocal(ev.point.clone()))
       : roller.current.worldToLocal(camera.position.clone()).normalize();
-    c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, y: ev.nativeEvent.clientY, radius, onEgg, point, distance: 0, strips: 1 };
+    c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, y: ev.nativeEvent.clientY, radius, onEgg, point, distance: 0, strips: 1, stroke: { got: 0 } };
     // A quick fourth touch can start peeling before the crack animation finishes.
     if (c.phase === 'crack' && c.taps >= TAPS) c.phase = 'peel';
     if (c.phase === 'crack') crack(point);
-    else if (c.phase === 'peel') {
+    else if (c.phase === 'peel' && onEgg) {
       c.swipes++;
-      c.strips.push({ point, dir: null });
+      c.strips.push({ point, dir: null, stroke: c.drag.stroke });
     }
   };
 
