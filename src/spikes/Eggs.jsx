@@ -497,7 +497,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             const zone = timingZone(game.target, e.egg.T[0]);
             if (zone === 'gold' && !e.inBand) game.audio?.clink();
             e.inBand = zone === 'gold';
-            tag.children[1].textContent = zone === 'gold' ? 'Gold!' : zone === 'silver' ? 'Close' : mid < game.target.near[0] ? 'Early' : 'Late';
+            tag.children[1].textContent = zone === 'gold' ? 'Gold!' : zone === 'silver' ? 'Close' : e.egg.T[0] < game.target.near[0] ? 'Early' : 'Late';
             // ticks faster and faster as the target gets close
             if (mid !== e.ticked && mid < low && mid >= low - 12 && (low - mid) % 3 === 0) game.audio?.tick();
             e.ticked = mid;
