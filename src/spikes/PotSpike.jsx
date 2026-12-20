@@ -476,8 +476,8 @@ export default function PotSpike() {
 
       <aside className="sim-side">
         {graph && step.big === 'clock' && <Monitor game={game} />}
-        <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }}>
-          <span>40°F</span>
+        <p className="sim-scale" style={{ '--ramp': `linear-gradient(90deg in srgb-linear, ${HEAT_STOPS.join(', ')})` }}>
+          <span>Egg · 40°F</span>
           <i />
           <span>212°F</span>
         </p>
@@ -868,7 +868,7 @@ function makeFlameMaterial() {
         vec3 core = mix(vec3(0.12, 0.55, 2.4), vec3(1.7, 0.5, 0.03), sputter);
         vec3 tip = mix(vec3(0.05, 0.14, 1.3), vec3(1.5, 0.22, 0.01), sputter);
         float a = pow(clamp(1.0 - vY, 0.0, 1.0), 1.3) /* clamp: edge smoothing can push vY past 1, and pow of a negative is invalid */ * smoothstep(0.0, 0.06, vY);
-        gl_FragColor = vec4(mix(mix(core, tip, vY), vec3(1.0, 0.95, 0.82), thermal) * a * heat, 0.0);
+        gl_FragColor = vec4(mix(mix(core, tip, vY), vec3(0.15, 0.12, 0.075), thermal) * a * heat, 0.0);
       }
     `,
   });
@@ -886,7 +886,7 @@ function makeGlowMaterial(flameMat) {
     fragmentShader: `uniform float heat; uniform float time; uniform float sputter; uniform float thermal; varying vec2 vUv;
       void main(){
         float r = length(vUv - 0.5) * 2.0;
-        float ring = exp(-pow((r - 0.55) / 0.2, 2.0));
+        float ring = exp(-pow(abs(r - 0.55) / 0.2, 2.0));
         float flicker = 0.9 + 0.1 * sin(time * 17.0);
         gl_FragColor = vec4(mix(vec3(0.3, 0.5, 1.0), vec3(2.6, 1.1, 0.15), sputter) * ring * heat * 0.2 * flicker * (1.0 - thermal), 0.0);
       }`,

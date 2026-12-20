@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { BOWL, FLOOR_Y, PLATE, POT_H, POT_Y, SURFACE_Y } from './dims.js';
 import { BARE_SCALE, bareEgg } from './Peel.jsx';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
-import { HEAT_STOPS, THERMAL, withThermal } from './thermal.js';
+import { EGG_HEAT_GLSL, THERMAL, withThermal } from './thermal.js';
 import { createEgg, heat, judge, ringCount, formatClock, YOLK_FRACTION, ICE_F, ICE_SECONDS, LAB_SPEED } from '../data/eggheat.js';
 
 // Eggs you can pick up, drop in the water, cook and lift out again. Each one
@@ -39,7 +39,6 @@ function makeSectionMaterial() {
   };
   const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.2, side: THREE.DoubleSide, transparent: true });
   m.userData.uniforms = uniforms;
-  const stops = HEAT_STOPS.map((h) => new THREE.Color(h).toArray().map((v) => v.toFixed(4)).join(', '));
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -60,13 +59,7 @@ function makeSectionMaterial() {
            for (int i = 0; i < 3; i++) f = max(length(vec2(p.x / (0.76 * (1.0 - 0.14 * clamp(p.y / f, -1.0, 1.0))), p.y)), 1e-3);
            return clamp(f, 0.0, 1.0);
          }
-         vec3 heatColor(float tempF) {
-           float t = clamp((tempF - 40.0) / 172.0, 0.0, 1.0) * 4.0;
-           vec3 c = mix(vec3(${stops[0]}), vec3(${stops[1]}), clamp(t, 0.0, 1.0));
-           c = mix(c, vec3(${stops[2]}), clamp(t - 1.0, 0.0, 1.0));
-           c = mix(c, vec3(${stops[3]}), clamp(t - 2.0, 0.0, 1.0));
-           return mix(c, vec3(${stops[4]}), clamp(t - 3.0, 0.0, 1.0));
-         }`
+         ${EGG_HEAT_GLSL}`
       )
       .replace(
         '#include <color_fragment>',
@@ -95,7 +88,7 @@ function makeSectionMaterial() {
       .replace(
         '#include <opaque_fragment>',
         `float yolkLine = 1.0 - smoothstep(0.004, 0.014, abs(f - ${YOLK_FRACTION.toFixed(2)}));
-         vec3 thermal = mix(heatColor(tempF), vec3(1.0), yolkLine * 0.55);
+         vec3 thermal = mix(eggHeat(tempF), vec3(1.0), yolkLine * 0.55);
          thermal = mix(thermal, vec3(1.0, 0.95, 0.88), shell);
          outgoingLight = mix(outgoingLight, thermal, heatView);
          #include <opaque_fragment>`

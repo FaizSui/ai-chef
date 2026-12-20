@@ -1336,8 +1336,8 @@ button.button:disabled {
 }
 
 .sim-page.is-thermal {
-  --edge: #3a1a63;
-  background: #100a26;
+  --edge: #05262c;
+  background: #082f39;
 }
 
 .sim-page button {
@@ -2023,9 +2023,9 @@ button.button:disabled {
 }
 
 .sim-page .sim-views .sim-thermal[aria-pressed='true'] {
-  background: linear-gradient(90deg, #8a2fb5, #cc367f 45%, #ff8a2b);
-  box-shadow: 0 2px 0 #5a1b4d;
-  color: #fff;
+  background: var(--cream);
+  box-shadow: 0 2px 0 #b3a27f;
+  color: #12383d;
 }
 
 .sim-probe {
@@ -2580,18 +2580,23 @@ button.button:disabled {
   .sim-side {
     top: auto;
     right: 12px;
-    bottom: 222px;
+    bottom: 236px;
     left: 12px;
     width: auto;
     gap: 8px;
   }
 
   .at-watch .sim-side {
-    bottom: 211px;
+    bottom: 225px;
   }
 
   .sim-scale {
-    display: none !important;
+    justify-self: center;
+    width: min(74vw, 260px);
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #09272e;
+    font-size: 0.8125rem;
   }
 
   .sim-monitor {

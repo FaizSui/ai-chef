@@ -109,7 +109,7 @@ Every science claim on the site, with how sure we are. Every item that was marke
 ## Boiled eggs simulation (`?spike=pot`)
 | Claim or behavior | Status | Notes |
 |---|---|---|
-| Heat moves from the shell inward; the colors inside the egg show the temperature of each layer. | OK | Uses the Egg Heat Lab's conduction model (`src/data/eggheat.js`). The color scale runs from 40°F (fridge) to 212°F. |
+| Heat moves from the shell inward; the colors inside the egg show the temperature of each layer. | OK | Uses the Egg Heat Lab's conduction model (`src/data/eggheat.js`). The egg color scale runs from 40°F (fridge) to 212°F. Equipment, water and steam use a dimmer scale to keep the egg visible. |
 | Water never gets hotter than 212°F, however high the burner is. | OK | At sea level. The readout stops there. |
 | Water that covers the egg carries heat to every side of it. | OK | Convection in the water. |
 | One jug fills the whole pot. | Cartoon | The pot holds about four times what the jug does. |

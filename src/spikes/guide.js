@@ -70,7 +70,7 @@ export const STEPS = [
   },
   {
     id: 'thermal', title: 'Turn on the thermal camera', say: () => 'Press Thermal to see heat as color.',
-    why: 'Blue is cold. Yellow is boiling hot. Time is paused until you’re ready.',
+    why: 'Inside the egg, blue is cold and gold is hot.',
     shot: { yaw: 0.2, lift: 0.34, r: 6.6, at: [0, 1.2, 0] }, spotlight: 'thermal', done: (g) => g.lookTarget === 1,
   },
   {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PLATE } from './dims.js';
 import { makeEggGeometry } from './eggs.js';
-import { THERMAL_GLSL, thermalUniforms } from './thermal.js';
+import { THERMAL_GLSL, thermalUniforms, withThermal } from './thermal.js';
 
 // Cracking and peeling. The shell is divided into jagged cells (a Voronoi
 // pattern: every point belongs to its nearest seed). A tap cracks the cells
@@ -229,7 +229,7 @@ export function Peel({ game }) {
       shellGeometry: made.shellGeometry,
       crumb: {
         geometry: new THREE.TetrahedronGeometry(1).scale(1, 0.35, 1),
-        material: new THREE.MeshStandardMaterial({ color: '#fbeedd', roughness: 0.6, side: THREE.DoubleSide }),
+        material: withThermal(new THREE.MeshStandardMaterial({ color: '#fbeedd', roughness: 0.6, side: THREE.DoubleSide }), '48.0'),
       },
       whole: makeEggGeometry(SCALE, 0, Math.PI * 2, 56, 80),
       hit: makeEggGeometry(SCALE * 1.1),

@@ -136,7 +136,7 @@ export function makeWaterMaterial(bounds) {
       .replace(
         '#include <opaque_fragment>',
         `float facing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
-         outgoingLight = mix(outgoingLight, heatColor(waterF) * (0.45 + 0.55 * facing), thermal * 0.62);
+         outgoingLight = mix(outgoingLight, heatColor(waterF) * (0.45 + 0.55 * facing), thermal);
          #include <opaque_fragment>`
       )
       .replace(
