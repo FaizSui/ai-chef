@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { BOWL, PLATE } from './dims.js';
 import { withThermal } from './thermal.js';
 
+const CUBES = [[-0.5, 0.1, 0.4], [-0.1, 0.5, 1.1], [0.5, 0.2, 0.2], [0.42, -0.32, 0.8], [-0.36, -0.4, 1.4], [0.06, -0.54, 0.5], [0.3, 0.52, 0.9]];
+
 // The ice bath and the plate, resting on the page next to the pot.
 export function Table({ game }) {
   // The plate slides in once there is an egg to put on it.
@@ -13,7 +15,31 @@ export function Table({ game }) {
   const early = () => ['start', 'pour', 'boil'].includes(game.step);
   const bowlRef = useRef();
   const bowlSlide = useRef(early() ? 1 : 0);
+  const cubeRefs = useRef([]);
   useFrame((_, dt) => {
+    // ice cubes get nudged aside by the egg as you slide it around
+    const egg = game.iceEgg;
+    cubeRefs.current.forEach((m, i) => {
+      if (!m) return;
+      const [x, z] = CUBES[i];
+      let tx = x;
+      let tz = z;
+      if (egg && game.step === 'ice') {
+        const dx = x - (egg.x - BOWL[0]);
+        const dz = z - (egg.z - BOWL[2]);
+        const d = Math.hypot(dx, dz);
+        if (d < 0.36) {
+          const push = (0.36 - Math.max(d, 0.001)) / Math.max(d, 0.001);
+          tx += dx * push;
+          tz += dz * push;
+          const r = Math.hypot(tx, tz);
+          if (r > 0.62) (tx *= 0.62 / r), (tz *= 0.62 / r);
+        }
+      }
+      const k = 1 - Math.exp(-Math.min(dt, 0.1) * 9);
+      m.position.x += (tx - m.position.x) * k;
+      m.position.z += (tz - m.position.z) * k;
+    });
     const wanted = ['ice', 'peel', 'open', 'result'].includes(game.step);
     slide.current += ((wanted ? 0 : 1) - slide.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3));
     bowlSlide.current += ((early() ? 1 : 0) - bowlSlide.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3));
@@ -50,7 +76,6 @@ export function Table({ game }) {
     ],
     []
   );
-  const cubes = [[-0.5, 0.1, 0.4], [-0.1, 0.5, 1.1], [0.5, 0.2, 0.2], [0.42, -0.32, 0.8], [-0.36, -0.4, 1.4], [0.06, -0.54, 0.5], [0.3, 0.52, 0.9]];
   return (
     <>
       <group ref={bowlRef} position={BOWL}>
@@ -58,8 +83,8 @@ export function Table({ game }) {
         <mesh position={[0, 0.48, 0]} rotation-x={-Math.PI / 2} material={water} receiveShadow>
           <circleGeometry args={[0.79, 56]} />
         </mesh>
-        {cubes.map(([x, z, r], i) => (
-          <mesh key={i} geometry={cube} material={ice} position={[x, 0.5 + (i % 3) * 0.025, z]} rotation={[r * 0.5, r * 2.3, r * 0.7]} castShadow />
+        {CUBES.map(([x, z, r], i) => (
+          <mesh key={i} ref={(m) => (cubeRefs.current[i] = m)} geometry={cube} material={ice} position={[x, 0.5 + (i % 3) * 0.025, z]} rotation={[r * 0.5, r * 2.3, r * 0.7]} castShadow />
         ))}
       </group>
       <mesh ref={dish} geometry={plate} material={blue} position={PLATE} castShadow receiveShadow />

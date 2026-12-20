@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOIL_F, createEgg, heat, ICE_F, ICE_SECONDS, judge } from '../src/data/eggheat.js';
 import { GOALS } from '../src/spikes/guide.js';
+import { bathe, iceRate, iceTarget, iceZone, settle } from '../src/spikes/icebath.js';
+const settleCopy = (egg) => settle(egg);
 import { allGold, flameMedal, peelMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
 
 test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
@@ -25,7 +27,7 @@ test('timing: gold and silver always means the egg came out right', () => {
       const egg = createEgg('large');
       while (egg.T[0] < target) heat(egg, 0.5, BOIL_F);
       const liftF = egg.T[0];
-      heat(egg, ICE_SECONDS, ICE_F);
+      bathe(egg);
       const right = judge(egg) === goal;
       const { grade } = timingMedal({ goal, right, liftF });
       seen.add(grade);
@@ -54,4 +56,50 @@ test('the title is only for three golds', () => {
   assert.ok(allGold({ flame: gold, timing: gold, peel: gold }));
   assert.ok(!allGold({ flame: gold, timing: gold }));
   assert.ok(!allGold({ flame: gold, timing: gold, peel: { grade: 'silver' } }));
+});
+
+test('timing: the medal is the weaker of the pot and the ice', () => {
+  const liftF = (GOALS.jammy.band[0] + GOALS.jammy.band[1]) / 2;
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'gold' }).grade, 'gold');
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'silver' }).grade, 'silver');
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'out' }).grade, 'bronze');
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF: GOALS.jammy.near[0], ice: 'gold' }).grade, 'silver');
+});
+
+test('ice: gold starts when the middle stops warming, and lasts about a third of a second', () => {
+  for (const goal of Object.values(GOALS)) {
+    const egg = createEgg('large');
+    while (egg.T[0] < goal.band[0]) heat(egg, 0.1, BOIL_F);
+    const target = iceTarget(egg);
+    let t = 0;
+    let last = egg.T[0];
+    let gold = 0;
+    const fps = 60;
+    while (t < target.end) {
+      const step = iceRate(t, target) / fps;
+      heat(egg, step, ICE_F);
+      t += step;
+      const zone = iceZone(target, t);
+      if (zone === 'gold') gold += 1 / fps;
+      // still warming means it's not gold yet; gold means it has turned
+      if (t < target.peakAt - 1) assert.ok(egg.T[0] >= last - 1e-9, `${goal.name}: cooled before the peak`);
+      if (zone === 'gold' && t > target.peakAt + 2) assert.ok(egg.T[0] < last, `${goal.name}: gold but still warming`);
+      last = egg.T[0];
+    }
+    assert.ok(gold > 0.22 && gold < 0.4, `${goal.name}: ${gold}s`);
+    assert.ok(target.peakAt > 90, 'the middle peaks after the old 90 seconds');
+  }
+});
+
+test('ice: taking it out early or late never changes the yolk', () => {
+  for (const [id, goal] of Object.entries(GOALS)) {
+    for (const lift of [goal.near[0], goal.band[0], goal.near[1]]) {
+      for (const out of [5, 60, 'end']) {
+        const egg = createEgg('large');
+        while (egg.T[0] < lift) heat(egg, 0.1, BOIL_F);
+        heat(egg, out === 'end' ? iceTarget(egg).end : out, ICE_F);
+        assert.equal(judge(settleCopy(egg)), id, `${goal.name}, lift ${lift}, out at ${out}`);
+      }
+    }
+  }
 });

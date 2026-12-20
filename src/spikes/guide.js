@@ -7,12 +7,12 @@ const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
 // The temperatures to aim for are lower than the ones where yolk sets, because heat
 // keeps moving inward for a while after the egg leaves the pot. Checked against the model.
 export const GOALS = {
-  jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [113, 115], near: [108, 120], speed: 0.42 },
-  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [132, 133.75], near: [130, 138], speed: 0.5 },
-  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [161, 162.5], near: [155, 169], speed: 0.78 },
+  jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [113.2, 114.8], near: [108, 117], speed: 0.42 },
+  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [126.4, 128], near: [122, 132], speed: 0.5 },
+  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [161.2, 162.45], near: [155, 169], speed: 0.78 },
 };
-// The timing bar: `band` earns gold, `near` earns silver. Both are
-// inside the range that gives the right yolk. Only judge() scores the egg itself.
+// The timing bar: `band` earns gold, `near` earns silver. Both are inside the
+// range that gives the right yolk, counting the warming that goes on in the ice. Only judge() scores the egg itself.
 export function liftRate(mid, { band: [low], speed }) {
   return mid < low - 14 ? 1.3 : speed; // quick until the target comes into view, then steady, with no slowing down
 }
@@ -24,11 +24,9 @@ const WHY = {
   hard: 'The middle got hot enough to turn firm.',
   green: 'Too much time in the heat made a green ring.',
 };
-const RETRY = {
-  jammy: 'For soft, lift at 113 to 115°F.',
-  fudgy: 'For medium, lift at 132 to 134°F.',
-  hard: 'For hard, lift at 161 to 163°F.',
-};
+const RETRY = Object.fromEntries(
+  Object.entries(GOALS).map(([id, { name, band }]) => [id, `For ${name.toLowerCase()}, lift at ${Math.floor(band[0])} to ${Math.ceil(band[1])}°F.`])
+);
 export function judgeFor(goal, result) {
   const off = RANK.indexOf(result) - RANK.indexOf(goal);
   return { right: off === 0, title: off === 0 ? 'Perfect!' : off < 0 ? 'Too soon' : 'Too long', why: WHY[result], retry: off ? RETRY[goal] : '' };
@@ -89,13 +87,13 @@ export const STEPS = [
   },
   {
     id: 'ice', title: 'Cool it in ice water',
-    say: () => 'Watch the middle in the ice bath.',
+    say: () => 'Tap the egg when the marker hits gold.', button: 'Take it out', press: (g) => g.iceOut(),
     cheer: (g) => {
       const e = focus(g);
       const rise = Math.round(e.egg.max[0]) - Math.round(e.liftF);
       return rise > 0 ? `The middle warmed by ${rise}°F!` : 'The middle barely changed.';
     },
-    why: 'The shell cools first. Heat inside can still warm the middle.',
+    why: 'Heat inside still warms the middle. Gold is when it stops.',
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
   },
   {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEgg, heat, judge, ringCount, YOLK_FRACTION, BOIL_F, ICE_F, ICE_SECONDS, LAB_SPEED } from '../src/data/eggheat.js';
 import { STEPS, GOALS, judgeFor } from '../src/spikes/guide.js';
+import { bathe } from '../src/spikes/icebath.js';
 
 const watch = STEPS.find((s) => s.id === 'watch');
 const lift = STEPS.find((s) => s.id === 'lift');
@@ -23,7 +24,7 @@ function cook(goal, target, fps = 60) {
   assert.ok(e.white > egg.T[0]);
   while (Math.round(egg.T[0]) < target) advance(lift);
   const atLift = egg.T[0];
-  for (let i = 0; i < fps * 4; i++) heat(egg, ICE_SECONDS / (fps * 4), ICE_F);
+  bathe(egg);
   assert.ok(egg.max[0] > atLift);
   return judge(egg);
 }
@@ -54,10 +55,10 @@ test('the gold window is tiny but fair, and a little late still gives the right 
     }
     if (process.env.SHOW) console.log(goal, 'appears after', warning.toFixed(1), 's, gold for', gold.toFixed(2), 's');
     assert.ok(warning > 2, `${goal}: only ${warning}s to get ready`);
-    assert.ok(gold > 0.28 && gold < 0.45, `${goal}: ${gold}s`);
+    assert.ok(gold > 0.24 && gold < 0.36, `${goal}: ${gold}s`);
     // half a second past gold
     for (let i = 0; i < 30; i++) heat(egg, (lift.rate(game, goal) * LAB_SPEED) / 60, BOIL_F);
-    heat(egg, ICE_SECONDS, ICE_F);
+    bathe(egg);
     assert.equal(judge(egg), goal);
   }
 });

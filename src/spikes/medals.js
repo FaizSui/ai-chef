@@ -17,10 +17,14 @@ export function timingZone({ band, near }, middle) {
   return inside(band) ? 'gold' : inside(near) ? 'silver' : 'out';
 }
 
-export function timingMedal({ goal, right, liftF }) {
-  const zone = timingZone(GOALS[goal], liftF);
+const RANK = { gold: 2, silver: 1, out: 0 };
+const WORD = { gold: 'gold', silver: 'close', out: 'off' };
+/** Two timings: out of the pot, then out of the ice. The medal is the weaker of the two. */
+export function timingMedal({ goal, right, liftF, ice = 'gold' }) {
+  const lift = timingZone(GOALS[goal], liftF);
+  const zone = RANK[ice] < RANK[lift] ? ice : lift;
   const grade = right && zone !== 'out' ? zone : 'bronze';
-  return { grade, note: `Out at ${Math.round(liftF)}°F` };
+  return { grade, note: `Pot ${WORD[lift]}, ice ${WORD[ice]}` };
 }
 
 /** Peeled it in as few swipes as possible. */

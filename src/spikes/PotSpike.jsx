@@ -238,12 +238,13 @@ export default function PotSpike() {
       time: formatClock(e.time),
       lift: Math.round(e.liftF),
       liftF: e.liftF,
+      ice: e.ice,
       peak: Math.round(e.peak),
       pos: e.pos,
     };
     setResult(r);
     // Grade on opening so the first visible verdict already includes Timing.
-    const timing = timingMedal({ goal, right: r.right, liftF: r.liftF });
+    const timing = timingMedal({ goal, right: r.right, liftF: r.liftF, ice: r.ice });
     setWon((old) => ({ ...old, timing }));
     if (r.right) setRecords((old) => ({ ...old, [goal]: r.time }));
   };
@@ -427,7 +428,7 @@ export default function PotSpike() {
         <section className="sim-card is-result" aria-live="polite">
           <h2>{result.kind} · {result.time}</h2>
           <p className="sim-card-say">{result.why} {result.retry}</p>
-          <p className="sim-carry">At lift <b>{result.lift}°F</b> → hottest <b>{result.peak}°F</b></p>
+          <p className="sim-carry">Out of the pot <b>{result.lift}°F</b> → hottest <b>{result.peak}°F</b></p>
           <ul className="sim-won">
             {MEDALS.map(({ id, name }) => (
               <li key={id} title={won[id]?.note}>
