@@ -95,7 +95,7 @@ function teach(material, key, uniforms, { color, normal = '', light = '' }) {
         '#include <opaque_fragment>',
         `${light}
          float facing = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
-         outgoingLight = mix(outgoingLight, heatColor(48.0) * (0.55 + 0.45 * facing), thermal);
+         outgoingLight = mix(outgoingLight, eggHeat(48.0) * (0.46 + 0.54 * facing) * diffuseColor.r, thermal);
          #include <opaque_fragment>`
       );
   };
