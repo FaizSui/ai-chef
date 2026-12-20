@@ -41,11 +41,16 @@ const COLD = 'Turn the knob back to Boil.';
 export const STEPS = [
   { id: 'start', shot: { yaw: -0.24, lift: 0.32, r: 9.2, at: [0.15, 1.0, 0], up: 0.02, tall: { up: 0.02, r: 9.6, at: [0, 1.15, 0.6] } } },
   {
-    id: 'pour', cheer: 'Right on the line!',
-    say: (g) => (g.jug?.mode === 'auto' ? 'Watch it rise to the line.' : g.jug?.mode === 'held' ? 'Keep pouring, up to the line.' : g.fill > 0.02 && g.jug?.mode === 'home' ? 'Keep going. Fill it up to the line.' : 'Drag the jug over the pot to pour.'),
+    id: 'pour', cheer: (g) => g.pourResult.note,
+    say: (g) => {
+      if (g.jug?.mode === 'auto') return 'Watch it rise to the line.';
+      if (g.jug?.sent >= 0.94) return g.jug.mode === 'home' ? 'Last drops…' : 'Release now!';
+      if (g.jug?.mode === 'held') return g.jug.sent > 0.72 ? 'Ease back toward the rim.' : 'Move inward to pour faster.';
+      return g.fill > 0.02 ? 'A little more. Aim for the line.' : 'Drag the jug over the pot to pour.';
+    },
     title: 'Fill the pot', button: 'Pour for me', press: (g) => g.pour(),
-    why: 'Water that covers the egg carries heat to every side of it.',
-    shot: { yaw: 0.04, lift: 0.6, r: 7.3, up: 0.075, at: [0.6, 1.5, 0.1], tall: { r: 8.9, at: [0.4, 1.4, 0.5], up: 0.085 } }, arrow: 'jug', done: (g) => g.fill >= 1,
+    why: 'Let go just before the line. The last drops count.',
+    shot: { yaw: 0.04, lift: 0.6, r: 7.3, up: 0.075, at: [0.6, 1.5, 0.1], tall: { r: 8.9, at: [0.4, 1.4, 0.5], up: 0.085 } }, arrow: 'jug', done: (g) => Boolean(g.pourResult),
   },
   {
     id: 'boil', title: 'Bring the water to a gentle boil',

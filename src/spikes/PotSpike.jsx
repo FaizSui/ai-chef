@@ -196,6 +196,7 @@ export default function PotSpike() {
   useEffect(() => {
     if (!done || STILL) return undefined;
     game.audio.camera();
+    if (step.id === 'pour') award('pour', game.pourResult);
     if (step.id === 'boil') award('flame', flameMedal(game.pot));
     if (step.id === 'peel') award('peel', peelMedal(game.peel));
     const timer = setTimeout(
@@ -204,7 +205,7 @@ export default function PotSpike() {
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: 900 }[step.id] ?? 600
+      { pour: 1050, lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: 900 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -273,7 +274,7 @@ export default function PotSpike() {
     travel('boil', () => {
       game.replay = true;
       setResult(null);
-      setWon({});
+      setWon(({ pour }) => ({ pour }));
       game.reset();
       game.pot = freshBoil();
       game.waterF = 70;
@@ -287,7 +288,7 @@ export default function PotSpike() {
       setGoal(kind);
       game.replay = true;
       setResult(null);
-      setWon(({ flame }) => ({ flame })); // same pot, new egg
+      setWon(({ pour, flame }) => ({ pour, flame })); // same pot, new egg
       game.reset();
     });
   };
@@ -316,7 +317,7 @@ export default function PotSpike() {
             <i key={i} />
           ))}
         </span>
-        {!numbers && !moving && <span key={step.id}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? (allGold(won) ? 'Triple gold!' : result?.title) : ''}</span>}
+        {!numbers && !moving && <span key={step.id}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? (allGold(won) ? 'All gold!' : result?.title) : ''}</span>}
       </div>
 
       <div className="sim-canvas">

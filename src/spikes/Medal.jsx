@@ -7,6 +7,7 @@ const METAL = {
   bronze: { face: '#d98a4b', edge: '#8c4a1c', shine: '#ffd0a6', mark: '#6b3410' },
 };
 const MARK = {
+  pour: <path d="M32 18Q21 32 21 38a11 11 0 0 0 22 0Q43 32 32 18ZM26 38q0 5 6 6" />,
   flame: <path d="M32 18c2 8 11 11 11 21a11 11 0 0 1-22 0c0-5 3-8 5-11 1 4 3 5 4 5 1-5-1-9 2-15Z" />,
   timing: (
     <>

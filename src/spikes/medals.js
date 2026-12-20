@@ -1,4 +1,4 @@
-// The rules for the three medals. Everyone who finishes a step gets at least
+// The rules for the four medals. Everyone who finishes a step gets at least
 // bronze, and the "for me" buttons can earn silver, so nobody is shut out.
 
 import { GOALS } from './guide.js';
@@ -36,6 +36,7 @@ export function peelMedal({ swipes, helped }) {
 }
 
 export const MEDALS = [
+  { id: 'pour', name: 'Pour' },
   { id: 'flame', name: 'Flame' },
   { id: 'timing', name: 'Timing' },
   { id: 'peel', name: 'Peel' },

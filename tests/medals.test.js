@@ -53,11 +53,11 @@ test('the bar uses exact temperatures even when the number rounds into gold', ()
   }
 });
 
-test('the title is only for three golds', () => {
+test('the title is only for four golds', () => {
   const gold = { grade: 'gold' };
-  assert.ok(allGold({ flame: gold, timing: gold, peel: gold }));
-  assert.ok(!allGold({ flame: gold, timing: gold }));
-  assert.ok(!allGold({ flame: gold, timing: gold, peel: { grade: 'silver' } }));
+  assert.ok(allGold({ pour: gold, flame: gold, timing: gold, peel: gold }));
+  assert.ok(!allGold({ pour: gold, flame: gold, timing: gold }));
+  assert.ok(!allGold({ pour: gold, flame: gold, timing: gold, peel: { grade: 'silver' } }));
 });
 
 test('timing: the medal is the weaker of the pot and the ice', () => {

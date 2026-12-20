@@ -1,3 +1,4 @@
+import { CAPACITY, pourMedal } from './cooking.js';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -201,7 +202,7 @@ export function Jug({ game }) {
       head: 0, // the stream runs from tail to head, in seconds of falling
       tail: 0,
       supply: 0, // how much water is in the stream
-      linger: 0, // stays over the pot a moment for the last drops
+      sent: 0, flight: [], helped: false,
       drips: Array.from({ length: DRIPS }, () => ({ wait: 0, on: false, p: new THREE.Vector3(), v: 0 })),
       center: Array.from({ length: SEG + 1 }, () => new THREE.Vector3()),
       t1: new THREE.Vector3(),
@@ -222,7 +223,10 @@ export function Jug({ game }) {
 
   useEffect(() => {
     game.pour = () => {
-      if (s.mode === 'home') s.mode = 'auto';
+      if (s.mode === 'home' && !game.pourResult && s.sent < 0.94) {
+        s.mode = 'auto';
+        s.helped = true;
+      }
     };
     const release = () => {
       if (s.mode !== 'held') return;
@@ -245,12 +249,6 @@ export function Jug({ game }) {
     s.away += ((wanted || s.mode !== 'home' ? 0 : 1) - s.away) * (1 - Math.exp(-dt * (wanted ? 4 : 2.2)));
     group.current.visible = s.away < 0.97;
     game.jug = s;
-    if (game.fill >= 1 && s.mode !== 'home' && (s.linger += dt) > 0.75) {
-      s.linger = 0;
-      s.mode = 'home';
-      gl.domElement.style.cursor = '';
-    }
-
     // --- where it wants to be ---
     const target = home();
     if (s.mode === 'auto') {
@@ -271,12 +269,14 @@ export function Jug({ game }) {
     s.pos.addScaledVector(s.vel, dt);
 
     // --- tipping: starts over the pot, and an emptier jug has to tip further ---
-    const left = 1 - game.fill;
+    const left = 1 - s.sent / CAPACITY;
     const pours = pourTilt(left);
     const near = s.mode === 'home' ? 0 : (1 - THREE.MathUtils.smoothstep(s.pos.x, 1.3, 1.95)) * THREE.MathUtils.smoothstep(s.pos.y, OVER - 0.5, OVER - 0.12);
-    // near the end it's tipped right up, to get the last of it out
-    s.tilt += (near * (pours + 0.11 + 0.22 * game.fill * game.fill) - s.tilt) * (1 - Math.exp(-dt * 5));
-    const flow = near > 0 && game.fill < 1 ? THREE.MathUtils.clamp((s.tilt - pours) / 0.1, 0, 1) : 0;
+    const strength = 1 - THREE.MathUtils.smoothstep(s.pos.x, 0.65, 1.38);
+    const extra = (0.035 + 0.15 * strength) * (1 + s.sent ** 3);
+    s.tilt += (near * (pours + extra) - s.tilt) * (1 - Math.exp(-dt * 7));
+    const limit = s.mode === 'auto' ? 1 : CAPACITY;
+    const flow = near && s.sent < limit ? THREE.MathUtils.clamp((s.tilt - pours) / 0.15, 0, 1) : 0;
     group.current.position.set(s.pos.x + s.away * 6, s.pos.y, s.pos.z);
     group.current.rotation.set(0, 0, s.tilt - THREE.MathUtils.clamp(s.vel.x * 0.035, -0.12, 0.12));
     group.current.updateMatrixWorld();
@@ -299,6 +299,8 @@ export function Jug({ game }) {
     const drop = Math.max(0.05, s.tip.y - top);
     const fall = (Math.sqrt(DOWN * DOWN + 2 * GRAVITY * drop) - DOWN) / GRAVITY;
     if (flow > 0.02) {
+      s.sent = Math.min(limit, s.sent + dt * flow / POUR_SECONDS);
+      s.flight.push({ arrival: t + fall, volume: s.sent });
       if (s.tail > 0) s.head = s.tail = 0;
       s.head = Math.min(fall, s.head + dt);
     } else if (s.head > 0) {
@@ -379,19 +381,36 @@ export function Jug({ game }) {
     });
     if (landing) {
       const x = s.tip.x - OUT * fall;
-      if (game.fill < 1) game.fill = Math.min(1, game.fill + (dt / POUR_SECONDS) * Math.max(0.25, flow));
-      WATER_Y.value = THREE.MathUtils.lerp(FLOOR_Y + 0.006, SURFACE_Y, game.fill);
       s.spatter += dt * (14 + 22 * flow);
       while (s.spatter > 1) {
         s.spatter -= 1;
         game.spatter(x + (Math.random() - 0.5) * 0.12, s.tip.z + (Math.random() - 0.5) * 0.12);
       }
     }
+    while (s.flight.length && s.flight[0].arrival <= t) {
+      const { volume } = s.flight.shift();
+      if (volume > 1.06 && !s.spilled) {
+        game.spill();
+        game.audio?.splash(0.45);
+        s.spilled = true;
+      }
+      game.fill = Math.min(1, volume);
+      WATER_Y.value = THREE.MathUtils.lerp(FLOOR_Y + 0.006, SURFACE_Y, game.fill);
+    }
+    if (s.sent >= limit && s.mode !== 'home') {
+      s.mode = 'home';
+      gl.domElement.style.cursor = '';
+    }
+    if (s.mode === 'home' && !s.flight.length && !game.pourResult && s.sent >= 0.94) {
+      game.pourResult = pourMedal(s.sent, s.helped);
+      game.fill = 1;
+      WATER_Y.value = SURFACE_Y;
+    }
     game.pouring = landing ? Math.max(0.35, flow) : 0;
   });
 
   const grab = (e) => {
-    if (game.step !== 'pour' || game.moving || s.mode !== 'home' || game.fill >= 1) return;
+    if (game.step !== 'pour' || game.moving || s.mode !== 'home' || s.sent >= 0.94) return;
     e.stopPropagation();
     gl.domElement.setPointerCapture?.(e.pointerId);
     gl.domElement.style.cursor = 'grabbing';
