@@ -233,9 +233,11 @@ export function Jug({ game }) {
       s.mode = 'home';
       gl.domElement.style.cursor = '';
     };
+    window.addEventListener('blur', release);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     return () => {
+      window.removeEventListener('blur', release);
       window.removeEventListener('pointerup', release);
       window.removeEventListener('pointercancel', release);
     };
@@ -276,7 +278,9 @@ export function Jug({ game }) {
     const extra = (0.035 + 0.15 * strength) * (1 + s.sent ** 3);
     s.tilt += (near * (pours + extra) - s.tilt) * (1 - Math.exp(-dt * 7));
     const limit = s.mode === 'auto' ? 1 : CAPACITY;
-    const flow = near && s.sent < limit ? THREE.MathUtils.clamp((s.tilt - pours) / 0.15, 0, 1) : 0;
+    // The jug narrows toward the bottom, buying a beat for the release.
+    const rate = 1 - 0.58 * THREE.MathUtils.smoothstep(s.sent, 0.82, 0.97);
+    const flow = near && s.sent < limit ? rate * THREE.MathUtils.clamp((s.tilt - pours) / 0.15, 0, 1) : 0;
     group.current.position.set(s.pos.x + s.away * 6, s.pos.y, s.pos.z);
     group.current.rotation.set(0, 0, s.tilt - THREE.MathUtils.clamp(s.vel.x * 0.035, -0.12, 0.12));
     group.current.updateMatrixWorld();

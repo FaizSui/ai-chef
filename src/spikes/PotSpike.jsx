@@ -418,7 +418,7 @@ export default function PotSpike() {
             <p>{step.why}</p>
           </div>
           {step.button && (
-            <button type="button" className="sim-action" disabled={moving || done || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>
+            <button type="button" className="sim-action" disabled={moving || done || (step.id === 'ice' && game.eggs[game.focus]?.ice?.auto) || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>
               {step.button}
             </button>
           )}
@@ -429,7 +429,7 @@ export default function PotSpike() {
         <section className="sim-card is-result" aria-live="polite">
           <h2>{result.kind} · {result.time}</h2>
           <p className="sim-card-say">{result.why} {result.retry}</p>
-          <p className="sim-carry">{result.cut} · Out at <b>{result.lift}°F</b> → hottest <b>{result.peak}°F</b></p>
+          <p className="sim-carry">{result.cut} · Lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
           <ul className="sim-won">
             {MEDALS.map(({ id, name }) => (
               <li key={id} title={won[id]?.note}>

@@ -129,6 +129,15 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const groups = useRef([]);
   const wholes = useRef([]);
+  const cracks = useRef([]);
+  const hairline = useMemo(() => {
+    const points = [0.1, 0.044, 0.053, -0.01, 0.008, -0.05, -0.09].map((x, i) => {
+      const y = (i - 3) * 0.04;
+      const radius = LIE * (1 - 0.14 * y / SCALE) * Math.sqrt(1 - (y / SCALE) ** 2);
+      return new THREE.Vector3(x, y, Math.sqrt(radius ** 2 - x ** 2) + 0.002);
+    });
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 36, 0.003, 5);
+  }, []);
   const cuts = useRef([]);
   const others = useRef([]);
   const geo = useMemo(() => ({ whole: makeEggGeometry(SCALE), half: makeEggGeometry(SCALE, Math.PI / 2, Math.PI), face: makeSectionGeometry() }), []);
@@ -194,6 +203,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     e.state = state;
   };
   const goHome = (e) => {
+    e.rough = false;
     const [x, z] = home(e);
     fly(e, 'returning', [x, LIE, z]);
   };
@@ -291,7 +301,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       holdPoint(pointer);
       e.rough = e.depth < 0.75;
       if (!v.overPot || ev.type !== 'pointerup') goHome(e);
-      else if (Math.hypot(e.pos.x, e.pos.z) < 0.85 && e.pos.y > WATER_TOP) {
+      else if (!e.rough) {
+        e.state = 'lowering';
+        e.u = 0;
+      } else if (Math.hypot(e.pos.x, e.pos.z) < 0.85 && e.pos.y > WATER_TOP) {
         e.state = 'falling';
         e.vel.set(e.vel.x * 0.15, Math.min(0, e.vel.y * 0.2), 0);
       } else fly(e, 'tossed', [SPOTS[e.i][0] * 0.6, CLEAR + 0.15, SPOTS[e.i][1] * 0.6]);
@@ -331,14 +344,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(126, size.height * 0.17, size.width * 0.29), start: e.pressure, egg: e };
       return;
     }
-    if (game.step === 'ice' && e.state === 'cooling' && e.ice && !game.moving && !game.gesture) {
+    if (game.step === 'ice' && e.state === 'cooling' && e.ice && !e.ice.auto && !game.moving && !game.gesture) {
       ev.stopPropagation();
       game.audio?.press();
       gl.domElement.setPointerCapture?.(ev.pointerId);
       gl.domElement.style.cursor = 'grabbing';
       e.ice.last = null;
       game.gesture = { id: ev.pointerId, ice: true, egg: e };
-
       return;
     }
     const allowed = (game.step === 'egg' && e.state === 'home' && idle()) || (game.step === 'lift' && e.state === 'water');
@@ -399,6 +411,14 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (centered) target.y = THREE.MathUtils.lerp(target.y, WATER_TOP + LIE * 0.58, e.depth);
         vel.addScaledVector(v.x.copy(target).sub(pos), 190 * dt).multiplyScalar(Math.exp(-20 * dt));
         pos.addScaledVector(vel, dt);
+      } else if (e.state === 'lowering') {
+        e.u = Math.min(1, e.u + (still ? 1 : dt * 4.2));
+        pos.x *= 1 - e.u * dt * 3;
+        pos.y += (WATER_TOP + 0.125 - pos.y) * e.u;
+        if (e.u === 1) {
+          e.state = 'falling';
+          vel.set(-0.29, -0.17, 0);
+        }
       } else if (e.state === 'falling') {
         vel.y -= 11 * dt;
         pos.addScaledVector(vel, dt);
@@ -439,7 +459,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         if (e.u === 1) {
           e.path = null;
           if (e.state === 'tossed') {
-            e.state = 'falling';
+            e.state = e.rough ? 'falling' : 'lowering';
+            e.u = 0;
             vel.set(0, -1, 0);
           } else if (e.state === 'toBowl') {
             e.state = 'cooling';
@@ -459,7 +480,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             ice.progress = Math.min(1, Math.abs(ice.turn) / (3 * Math.PI));
             e.wander = [0.37 * Math.cos(ice.turn), 0.37 * Math.sin(ice.turn)];
           }
-          const next = (ice.peakAt + 5) * ice.progress;
+          const next = ice.finish * ice.progress;
           if (next > ice.t) {
             heat(e.egg, next - ice.t, ICE_F);
             ice.t = next;
@@ -508,6 +529,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const onPlate = open || e.state === 'plated';
       const sliced = onPlate || (inside && e.state === 'water');
       wholes.current[e.i].visible = !sliced;
+      cracks.current[e.i].visible = !sliced && e.rough && ['water', 'toBowl', 'cooling', 'ready'].includes(e.state);
       // while it's being peeled, Peel.jsx draws it; after that the halves are bare egg white
       const peeling = e.state === 'plated' && !e.peeled && game.step === 'peel';
       cuts.current[e.i].visible = sliced && !peeling;
@@ -540,7 +562,6 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           half.position.z = 0;
         }
         v.q.setFromEuler(v.e.set(-1.55 + (0.7 - 0.4 * game.above) * e.split, 0, 0));
-
       } else if (sliced) {
         // long axis across the view, cut face toward the camera
         v.z.copy(camera.position).sub(pos).multiply(v.p.set(1, 0.7 + 0.3 * game.above, 1)).normalize();
@@ -550,7 +571,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         cuts.current[e.i].position.set(0, 0, 0);
       } else {
         const j = e.state === 'water' ? boil * boil : 0;
-        const swing = e.state === 'held' ? THREE.MathUtils.clamp(-vel.x * 0.09, -0.6, 0.6) : 0;
+        const swing = e.state === 'lowering' ? e.u * 0.35 : e.state === 'held' ? THREE.MathUtils.clamp(-vel.x * 0.09, -0.6, 0.6) : 0;
         const spin = e.path && e.state === 'returning' ? e.u * Math.PI * 2 : 0;
         v.q.setFromEuler(v.e.set(Math.cos(t * 4.3 + e.i * 2) * 0.05 * j, e.turn, Math.PI / 2 + swing + spin + Math.sin(t * 5 + e.i) * 0.07 * j, 'YXZ'));
       }
@@ -617,6 +638,9 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     <Utensils game={game} still={still} grab={grab} />
     {Array.from({ length: EGG_COUNT }, (_, i) => (
     <group key={i} ref={(o) => ((groups.current[i] = o), game.eggs[i] && (game.eggs[i].group = o))}>
+      <mesh ref={(o) => (cracks.current[i] = o)} geometry={hairline} visible={false}>
+        <meshBasicMaterial color="#9e7150" />
+      </mesh>
       <mesh ref={(o) => (wholes.current[i] = o)} geometry={geo.whole} material={shells[i]} castShadow receiveShadow />
       <group ref={(o) => (cuts.current[i] = o)} visible={false}>
         <mesh geometry={geo.half} material={shells[i]} castShadow />

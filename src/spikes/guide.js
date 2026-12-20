@@ -44,7 +44,8 @@ export const STEPS = [
     id: 'pour', cheer: (g) => g.pourResult.note,
     say: (g) => {
       if (g.jug?.mode === 'auto') return 'Watch it rise to the line.';
-      if (g.jug?.sent >= 0.94) return g.jug.mode === 'home' ? 'Last drops…' : 'Release now!';
+      if (g.jug?.sent >= 0.94 && g.jug.mode === 'home') return 'Last drops…';
+      if (g.jug?.sent >= 0.98) return g.jug.sent > 1.02 ? 'Over the line! Let go.' : 'Release now!';
       if (g.jug?.mode === 'held') return g.jug.sent > 0.72 ? 'Ease back toward the rim.' : 'Move inward to pour faster.';
       return g.fill > 0.02 ? 'A little more. Aim for the line.' : 'Drag the jug over the pot to pour.';
     },
@@ -70,7 +71,7 @@ export const STEPS = [
     id: 'egg', cheer: (g) => focus(g)?.rough ? 'Splash! Hold longer for a softer landing.' : 'Gently in!', title: 'Lower in an egg', say: (g) => {
       const held = g.eggs.find((e) => e.state === 'held');
       return !held ? 'Drag an egg over the pot.' : held.depth >= 0.75 ? 'Release gently!' : 'Hold over the middle to lower it.';
-    }, button: 'Drop it in for me', press: (g) => g.toss(),
+    }, button: 'Lower for me', press: (g) => g.toss(),
     why: 'It’s straight from the fridge, so the whole egg is about 40°F.',
     shot: { yaw: -0.1, lift: 0.46, r: 8, at: [-0.5, 1.1, 0.2], tall: { r: 8, at: [0, 1.1, 0.9], up: 0.05 } }, arrow: 'egg', done: (g) => focus(g)?.state === 'water',
   },
@@ -95,7 +96,7 @@ export const STEPS = [
   },
   {
     id: 'ice', title: 'Cool it in ice water',
-    arrow: 'stir', say: () => 'Stir the egg in a circle and a half.', button: 'Stir for me', press: (g) => g.stir(),
+    arrow: 'stir', say: () => 'Stir one and a half turns.', button: 'Stir for me', press: (g) => g.stir(),
     cheer: 'Chilled and ready!',
     why: 'Start on the egg. Either direction works.',
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',

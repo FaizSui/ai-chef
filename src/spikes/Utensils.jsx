@@ -39,19 +39,21 @@ export function Utensils({ game, still, grab }) {
     new RoundedBoxGeometry(1.35, 0.036, 0.085, 3, 0.016),
     new THREE.MeshStandardMaterial({ color: '#dce9f1', metalness: 0.76, roughness: 0.22 }),
   ], []);
-  useFrame(({ clock }) => {
-    const e = game.eggs.find((o) => ['held', 'tossed', 'falling', 'toBowl', 'cooling', 'ready'].includes(o.state));
+  useFrame(({ clock, size }) => {
+    const e = game.eggs.find((o) => ['held', 'lowering', 'tossed', 'falling', 'toBowl', 'cooling', 'ready'].includes(o.state));
     const s = spoon.current;
     s.visible = Boolean(e && game.look < 0.5 && game.step !== 'peel');
     if (s.visible) {
-      const tilt = still ? 0 : e.state === 'falling' ? 0.53 : Math.sin(clock.elapsedTime * 6) * 0.028 + e.depth * 0.19;
+      const tilt = still ? 0 : e.state === 'lowering' ? 0.19 + e.u * 0.34 : e.state === 'falling' ? 0.53 : Math.sin(clock.elapsedTime * 6) * 0.028 + e.depth * 0.19;
       s.position.copy(e.pos);
       s.position.y -= 0.255;
-      s.rotation.set(0, -0.21, tilt);
+      if (e.state === 'lowering') s.position.x += e.u * 0.22;
+      const inIce = e.state === 'cooling' || e.state === 'ready';
+      s.rotation.set(0, inIce && size.width < size.height ? 0.72 : -0.21, tilt);
     }
     const active = game.eggs[game.focus];
     const k = knife.current;
-    k.visible = game.step === 'open' && active?.state === 'plated' && active.split < 0.35;
+    k.visible = game.look < 0.5 && game.step === 'open' && active?.state === 'plated' && active.split < 0.35;
     if (k.visible) {
       const u = active.cut;
       k.position.copy(active.pos);

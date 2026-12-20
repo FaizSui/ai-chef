@@ -2424,8 +2424,23 @@ button.button:disabled {
 /* phones and tall windows: instructions on top, console at the bottom */
 @media (max-width: 820px), (max-aspect-ratio: 11/10) {
   .sim-top {
-    gap: 14px;
+    gap: 8px;
     padding: 12px 16px;
+    white-space: nowrap;
+  }
+
+  .sim-tray {
+    gap: 3px;
+  }
+
+  .sim-tray span,
+  .sim-tray svg {
+    width: clamp(22px, 7.5vw, 32px);
+    height: clamp(22px, 7.5vw, 32px);
+  }
+
+  .sim-sound {
+    padding: 0 9px;
   }
 
   .sim-progress {
