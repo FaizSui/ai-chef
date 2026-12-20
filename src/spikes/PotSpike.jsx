@@ -127,6 +127,7 @@ export default function PotSpike() {
   const [result, setResult] = useState(null);
   const [say, setSay] = useState('');
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
+  const [iceGuess, setIceGuess] = useState(null);
   const [graph, setGraph] = useState(false);
   const [above, setAbove] = useState(params.get('above') === '1');
   const game = useMemo(() => {
@@ -178,7 +179,10 @@ export default function PotSpike() {
     game.aboveTarget = 0;
     setAbove(false);
     if (id === 'watch' || id === 'lift') showHeat(true);
-    if (id === 'ice') setGraph(false);
+    if (id === 'ice') {
+      setGraph(false);
+      setIceGuess(null);
+    }
     if (['ice', 'peel', 'open'].includes(id)) showHeat(false); // back to real color for the reveal
   };
   // Every step change runs in this order: words out, camera move, new words in.
@@ -192,6 +196,7 @@ export default function PotSpike() {
   };
   game.step = step.id;
   game.target = GOALS[goal];
+  game.iceGuess = iceGuess;
 
   // Finishing a step: a beat to enjoy it, then the camera moves on.
   useEffect(() => {
@@ -205,7 +210,7 @@ export default function PotSpike() {
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { lift: 0, open: 0, watch: 1050, peel: 500, boil: 900 }[step.id] ?? 600
+      { lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: 900 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -432,7 +437,19 @@ export default function PotSpike() {
         <section className={`sim-say ${done && step.cheer ? 'is-done' : ''}`} key={step.id} aria-live="polite">
           <div>
             <h2>{done && step.cheer ? (typeof step.cheer === 'function' ? step.cheer(game) : step.cheer) : say}</h2>
-            <p>{step.why}</p>
+            {step.id !== 'ice' && <p>{step.why}</p>}
+            {step.id === 'ice' && (iceGuess ? (
+              <p>You picked {iceGuess}. {step.why}</p>
+            ) : (
+              <div className="sim-guess">
+                {['Hotter', 'Cooler'].map((choice) => (
+                  <button key={choice} type="button" className="sim-action" disabled={moving || leaving}
+                    onClick={() => { game.audio.press(); setIceGuess(choice.toLowerCase()); }}>
+                    {choice}
+                  </button>
+                ))}
+              </div>
+            ))}
           </div>
           {step.button && (
             <button type="button" className="sim-action" disabled={moving || done || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>

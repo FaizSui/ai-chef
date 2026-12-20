@@ -1942,6 +1942,23 @@ button.button:disabled {
   animation: sim-fade-in 0.35s ease 0.3s backwards;
 }
 
+.sim-guess {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.sim-page .sim-guess button.sim-action {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+}
+
+.sim-page .sim-guess button:last-child {
+  background: #abd6e3;
+  box-shadow: 0 5px 0 #6395a4;
+}
+
 .sim-say h2 {
   margin: 0;
   font-family: var(--loud);

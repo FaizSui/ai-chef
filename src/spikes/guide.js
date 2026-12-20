@@ -88,7 +88,13 @@ export const STEPS = [
     rate: (g, goal) => g.waterF < 210 ? 0 : liftRate(focus(g)?.egg.T[0] ?? 0, GOALS[goal]), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),
   },
   {
-    id: 'ice', title: 'Cool it in ice water', say: () => 'Watch the middle in the ice bath.',
+    id: 'ice', title: 'Cool it in ice water',
+    say: () => 'What happens to the middle in ice?',
+    cheer: (g) => {
+      const e = focus(g);
+      const rise = Math.round(e.egg.max[0]) - Math.round(e.liftF);
+      return rise > 0 ? `The middle warmed by ${rise}°F!` : 'The middle barely changed.';
+    },
     why: 'The shell cools first. Heat inside can still warm the middle.',
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
   },

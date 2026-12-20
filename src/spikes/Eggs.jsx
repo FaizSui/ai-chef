@@ -386,7 +386,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           } else e.state = 'home';
         }
       } else if (e.state === 'cooling') {
-        const part = Math.min(1 - e.u, dt / ICE_TIME);
+        // Freeze before the first heat step so the prediction can't change the score.
+        const part = game.step === 'ice' && game.iceGuess && !game.moving ? Math.min(1 - e.u, dt / ICE_TIME) : 0;
         e.u += part;
         if (part > 0) heat(e.egg, part * ICE_SECONDS, ICE_F);
         pos.y = IN_BOWL[1] + Math.sin(t * 2.2) * 0.025 * (1 - e.u);
@@ -485,7 +486,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           tag.firstChild.textContent = chilling
             ? `Middle: ${Math.round(e.liftF)}°F → ${Math.round(e.egg.T[0])}°F`
             : `${Math.round(e.egg.T[0])}°F in the middle`;
-          if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
+          if (chilling && !game.iceGuess) {
+            tag.firstChild.textContent = `Middle at lift: ${Math.round(e.liftF)}°F`;
+            tag.children[1].textContent = 'Paused';
+          } else if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
           else if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F · ${Math.round(e.u * ICE_SECONDS)} s in ice`;
           else if (game.step === 'lift') {
             const [low] = game.target.band;
