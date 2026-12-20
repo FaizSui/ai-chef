@@ -120,7 +120,8 @@ export default function PotSpike() {
   const [popping, setPopping] = useState(null); // the one being shown off
   const award = (id, medal) => {
     setWon((old) => ({ ...old, [id]: medal }));
-    setPopping(id);
+    // With no travel animation, put the medal in its slot straight away.
+    setPopping(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : id);
     game.audio.medal(medal.grade);
   };
   const [result, setResult] = useState(null);

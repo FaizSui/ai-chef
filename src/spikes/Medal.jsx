@@ -67,8 +67,6 @@ export function MedalPop({ kind, medal, onLand }) {
   land.current = onLand;
   useEffect(() => {
     const el = box.current;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = still ? 600 : POP;
     const slot = document.querySelector(`[data-medal="${kind}"]`)?.getBoundingClientRect();
     const from = el.querySelector('svg').getBoundingClientRect();
     let move = 'none';
@@ -77,19 +75,17 @@ export function MedalPop({ kind, medal, onLand }) {
       const dy = slot.top + slot.height / 2 - (from.top + from.height / 2);
       move = `translate(${dx}px, ${dy}px) scale(${slot.width / from.width})`;
     }
-    const label = el.querySelector('p').animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], { duration, fill: 'both' });
+    const label = el.querySelector('p').animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], { duration: POP, fill: 'both' });
     const fly = el.querySelector('svg').animate(
-      still
-        ? [{ opacity: 1 }, { opacity: 1 }]
-        : [
-            { transform: 'translateY(-60px) scale(0.2) rotate(-50deg)', opacity: 0, easing: 'cubic-bezier(0.2, 1.5, 0.4, 1)' },
-            { transform: 'none', opacity: 1, offset: 0.26 },
-            { transform: 'none', opacity: 1, offset: 0.64, easing: 'cubic-bezier(0.6, 0, 0.3, 1)' },
-            { transform: move, opacity: 1 },
-          ],
-      { duration, fill: 'both' }
+      [
+        { transform: 'translateY(-60px) scale(0.2) rotate(-50deg)', opacity: 0, easing: 'cubic-bezier(0.2, 1.5, 0.4, 1)' },
+        { transform: 'none', opacity: 1, offset: 0.26 },
+        { transform: 'none', opacity: 1, offset: 0.64, easing: 'cubic-bezier(0.6, 0, 0.3, 1)' },
+        { transform: move, opacity: 1 },
+      ],
+      { duration: POP, fill: 'both' }
     );
-    const timer = setTimeout(() => land.current(), duration);
+    const timer = setTimeout(() => land.current(), POP);
     return () => {
       clearTimeout(timer);
       fly.cancel();

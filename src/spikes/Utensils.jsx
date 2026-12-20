@@ -49,7 +49,7 @@ export function Utensils({ game, still, grab }) {
       s.position.y -= 0.255;
       if (e.state === 'lowering') s.position.x += e.u * 0.22;
       const inIce = e.state === 'cooling' || e.state === 'ready';
-      s.rotation.set(0, inIce && size.width < size.height ? 0.72 : -0.21, tilt);
+      s.rotation.set(0, inIce && size.width < size.height ? 1.22 : -0.21, tilt);
     }
     const active = game.eggs[game.focus];
     const k = knife.current;
