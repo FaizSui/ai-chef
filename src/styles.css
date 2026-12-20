@@ -1397,6 +1397,8 @@ button.button:disabled {
 }
 
 .sim-big.is-title {
+  z-index: 2;
+  pointer-events: none;
   font-size: min(9.6vw, 22svh);
 }
 
@@ -2242,6 +2244,11 @@ button.button:disabled {
 
 /* beside the thermometer, not behind it */
 @media (min-width: 821px) and (min-aspect-ratio: 11/10) {
+  .at-result .sim-big {
+    left: 24%;
+    font-size: min(8.5vw, 15svh);
+  }
+
   .at-boil .sim-big {
     left: 13vw;
     font-size: min(9.5vw, 19svh);
@@ -2338,10 +2345,15 @@ button.button:disabled {
   transition: opacity 0.2s ease;
 }
 
+.at-watch .sim-big,
 .at-lift .sim-big {
   z-index: 3;
   font-size: min(9vw, 16svh);
   pointer-events: none;
+}
+
+.at-lift .sim-arrow circle {
+  display: none;
 }
 
 .at-lift .sim-arrow {
