@@ -238,6 +238,7 @@ export default function PotSpike() {
       kind: GOALS[e.result]?.name ?? (e.result === 'green' ? 'Green ring' : 'Runny white'),
       time: formatClock(e.time),
       lift: Math.round(e.liftF),
+      liftF: e.liftF,
       peak: Math.round(e.peak),
       pos: e.pos,
     };
@@ -254,7 +255,7 @@ export default function PotSpike() {
         if (!reduced) game.celebrate(result.pos);
       } else game.audio.miss();
     }, reduced ? 50 : 1150);
-    const medal = setTimeout(() => award('timing', timingMedal({ goal, right: result.right, liftF: result.lift })), 1900);
+    const medal = setTimeout(() => award('timing', timingMedal({ goal, right: result.right, liftF: result.liftF })), 1900);
     return () => {
       clearTimeout(timer);
       clearTimeout(medal);
@@ -363,11 +364,18 @@ export default function PotSpike() {
         <path markerEnd="url(#sim-head)" />
       </svg>
       <svg className="sim-ring" ref={ring} viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="42" pathLength="360" strokeDasharray="320 360" />
-        <circle cx="50" cy="50" r="42" pathLength="360" />
-        <circle cx="50" cy="50" r="42" pathLength="360" />
-        <g>
-          <path d="M83.5 50h17" />
+        <circle className="dim" cx="50" cy="50" r="450" />
+        {/* every arc starts at the same place; TimingRing sets how long each one is */}
+        <g className="sim-ring-dial">
+          <circle className="rim" cx="50" cy="50" r="46.5" pathLength="360" strokeDasharray="300 360" />
+          <circle className="track" cx="50" cy="50" r="41" pathLength="360" strokeDasharray="300 360" />
+          <circle className="trail" cx="50" cy="50" r="41" pathLength="360" />
+          <circle className="orange" cx="50" cy="50" r="41" pathLength="360" />
+          <circle className="green" cx="50" cy="50" r="41" pathLength="360" />
+          <g className="needle">
+            <path d="M85.2 50h11.6" />
+            <path d="M85.2 50h11.6" />
+          </g>
         </g>
       </svg>
       <div className="sim-boil" ref={gauge} aria-hidden="true">

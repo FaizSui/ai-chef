@@ -21,9 +21,9 @@ test('peel: fewer swipes is better', () => {
 test('timing: gold and silver always means the egg came out right', () => {
   for (const goal of Object.keys(GOALS)) {
     const seen = new Set();
-    for (let target = 70; target <= 195; target += 1) {
+    for (let target = 70; target <= 195; target += 0.5) {
       const egg = createEgg('large');
-      while (Math.round(egg.T[0]) < target) heat(egg, 1, BOIL_F);
+      while (egg.T[0] < target) heat(egg, 0.5, BOIL_F);
       const liftF = egg.T[0];
       heat(egg, ICE_SECONDS, ICE_F);
       const right = judge(egg) === goal;
@@ -32,7 +32,7 @@ test('timing: gold and silver always means the egg came out right', () => {
       if (grade !== 'bronze') assert.ok(right, `${goal} at ${target}`);
       // every degree drawn green or orange really does give the right yolk
       const { near } = GOALS[goal];
-      if (target >= near[0] && target <= near[1]) assert.ok(right, `${goal}: ${target} is on the ring but wrong`);
+      if (liftF >= near[0] && liftF <= near[1]) assert.ok(right, `${goal}: ${target} is on the ring but wrong`);
     }
     assert.ok(seen.size === 3, goal);
   }

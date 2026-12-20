@@ -8,8 +8,8 @@ const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
 // keeps moving inward for a while after the egg leaves the pot. Checked against the model.
 export const GOALS = {
   jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [113, 115], near: [108, 120], speed: 0.42 },
-  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [132, 134], near: [130, 138], speed: 0.5 },
-  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [161, 163], near: [155, 169], speed: 0.78 },
+  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [132, 133.75], near: [130, 138], speed: 0.5 },
+  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [161, 162.5], near: [155, 169], speed: 0.78 },
 };
 // The timing ring: `band` is the green part, `near` the orange around it. Both are
 // inside the range that gives the right yolk. Only judge() scores the egg itself.

@@ -44,8 +44,8 @@ test('the green window is tiny but fair, and a little late still gives the right
     let t = 0;
     let warning = null;
     let gold = 0;
-    while (Math.round(egg.T[0]) <= band[1]) {
-      if (Math.round(egg.T[0]) >= band[0]) {
+    while (egg.T[0] <= band[1]) {
+      if (egg.T[0] >= band[0]) {
         warning ??= t;
         gold += 1 / 60;
       }
@@ -54,7 +54,7 @@ test('the green window is tiny but fair, and a little late still gives the right
     }
     if (process.env.SHOW) console.log(goal, 'appears after', warning.toFixed(1), 's, gold for', gold.toFixed(2), 's');
     assert.ok(warning > 2, `${goal}: only ${warning}s to get ready`);
-    assert.ok(gold > 0.5 && gold < 0.85, `${goal}: ${gold}s`);
+    assert.ok(gold > 0.28 && gold < 0.45, `${goal}: ${gold}s`);
     // half a second past gold
     for (let i = 0; i < 30; i++) heat(egg, (lift.rate(game, goal) * LAB_SPEED) / 60, BOIL_F);
     heat(egg, ICE_SECONDS, ICE_F);

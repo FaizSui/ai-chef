@@ -71,7 +71,7 @@ function ringSize(camera, size, pos) {
   return Math.abs(edge.copy(pos).setX(pos.x + 0.52).project(camera).x - x) * 0.5 * size.width;
 }
 
-const TURN = 320; // degrees the needle can travel
+const TURN = 300; // degrees the needle can travel
 /** The timing ring around the egg. The needle is the real temperature of the middle. */
 export function TimingRing({ game, svg }) {
   const v = useMemo(() => ({ p: new THREE.Vector3(), at: null }), []);
@@ -87,24 +87,30 @@ export function TimingRing({ game, svg }) {
     }
     if (e.state === 'water' || !v.at) v.at = e.pos.clone(); // stays put when the egg leaves
     const { band, near } = game.target;
-    const from = band[0] - 36;
-    const to = band[0] + 20;
+    const middle = (band[0] + band[1]) / 2; // always sits at the very top
+    const from = middle - 36;
+    const to = middle + 20;
     const angle = (f) => Math.max(0, Math.min(1, (f - from) / (to - from))) * TURN;
     const mid = e.state === 'water' ? e.egg.T[0] : e.liftF;
     const r = ringSize(camera, size, v.at);
     v.p.copy(v.at).project(camera);
-    el.style.width = el.style.height = `${(r * 2.5).toFixed(1)}px`;
+    el.style.width = el.style.height = `${(r * 2.7).toFixed(1)}px`;
     el.style.transform = `translate(-50%, -50%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height).toFixed(1)}px)`;
     const arc = (c, [low, high]) => {
-      const a = angle(low - 0.5);
-      c.setAttribute('stroke-dasharray', `${(angle(high + 0.5) - a).toFixed(2)} 360`);
+      const a = angle(low);
+      c.setAttribute('stroke-dasharray', `${(angle(high) - a).toFixed(2)} 360`);
       c.setAttribute('stroke-dashoffset', (-a).toFixed(2));
     };
-    const [, orange, green] = el.querySelectorAll('circle');
+    v.parts ??= { dial: el.querySelector('.sim-ring-dial'), trail: el.querySelector('.trail'), orange: el.querySelector('.orange'), green: el.querySelector('.green'), needle: el.querySelector('.needle') };
+    const { dial, trail, orange, green, needle } = v.parts;
+    // the drawing starts at 3 o'clock; turn it so green lands at 12
+    dial.setAttribute('transform', `rotate(${(-90 - angle(middle)).toFixed(2)} 50 50)`);
     arc(orange, near);
     arc(green, band);
-    el.querySelector('g').setAttribute('transform', `rotate(${angle(mid).toFixed(2)} 50 50)`);
-    const within = ([low, high]) => mid >= low - 0.5 && mid < high + 0.5;
+    trail.setAttribute('stroke-dasharray', `${angle(mid).toFixed(2)} 360`);
+    needle.setAttribute('transform', `rotate(${angle(mid).toFixed(2)} 50 50)`);
+    el.classList.toggle('is-pulled', e.state !== 'water');
+    const within = ([low, high]) => mid >= low && mid <= high;
     el.dataset.zone = within(band) ? 'green' : within(near) ? 'orange' : 'out';
   });
   return null;
@@ -179,7 +185,7 @@ export function Pointers({ game, kind, svg }) {
     el.querySelector(':scope > circle').setAttribute('cy', a[1]);
     let d = '';
     if (kind === 'lift') {
-      const x = a[0] + ringSize(camera, size, egg.pos) + 34;
+      const x = a[0] + ringSize(camera, size, egg.pos) * 1.27 + 26;
       d = `M${x} ${a[1] + 20}v-${Math.min(70, size.height * 0.09)}`;
     } else if (kind === 'split') {
       d = `M${a[0] + 32} ${a[1]}h${Math.min(104, size.width * 0.26)}`;
