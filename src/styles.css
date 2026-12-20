@@ -2317,6 +2317,12 @@ button.button:disabled {
   transition: opacity 0.2s ease;
 }
 
+.at-lift .sim-big {
+  z-index: 3;
+  font-size: min(9vw, 16svh);
+  pointer-events: none;
+}
+
 .at-lift .sim-arrow {
   z-index: 3; /* above the spotlight's dark */
 }
@@ -2333,7 +2339,7 @@ button.button:disabled {
 
 /* everything outside the ring goes dark, like a spotlight */
 .sim-ring .dim {
-  stroke: rgba(8, 5, 24, 0.6);
+  stroke: rgba(3, 31, 37, 0.54);
   stroke-width: 806;
 }
 
@@ -2343,7 +2349,7 @@ button.button:disabled {
 }
 
 .sim-ring .track {
-  stroke: rgba(13, 10, 30, 0.94);
+  stroke: #09272e;
   stroke-width: 7.4;
 }
 
@@ -2353,21 +2359,34 @@ button.button:disabled {
   opacity: 0.75;
 }
 
-.sim-ring .orange {
-  stroke: #ff9d2e;
+.sim-ring .silver {
+  stroke: #abd6e3;
   stroke-width: 4.2;
+  stroke-linecap: butt;
 }
 
-.sim-ring .green {
-  stroke: #3dffa0;
-  stroke-width: 7.4;
+.sim-ring .gold {
+  stroke: #ffb21a;
+  stroke-width: 9;
   stroke-linecap: butt;
-  filter: drop-shadow(0 0 2px rgba(61, 255, 160, 0.95));
+}
+
+.sim-ring .aim {
+  fill: var(--yolk);
+  stroke: #09272e;
+  stroke-linejoin: round;
+  stroke-width: 0.8;
+}
+
+.sim-ring .needle circle {
+  fill: white;
+  stroke: #09272e;
+  stroke-width: 1.2;
 }
 
 /* a dark outline under a white line, so it reads on any color */
 .sim-ring .needle path:first-child {
-  stroke: #0d0a1e;
+  stroke: #09272e;
   stroke-width: 4.2;
 }
 
@@ -2376,25 +2395,25 @@ button.button:disabled {
   stroke-width: 1.9;
 }
 
-.sim-ring[data-zone='green'] .green {
-  stroke: #d8ffe9;
+.sim-ring[data-zone='gold'] .gold {
+  stroke: #fff2be;
   stroke-width: 10;
 }
 
 /* the moment you pull: the ring jumps outward in the color you hit */
 .sim-ring.is-pulled .rim {
   transform-origin: 50px 50px;
-  stroke: #d98a4b;
+  stroke: #d39876;
   stroke-width: 3;
   animation: sim-ring-hit 0.32s ease-out forwards;
 }
 
-.sim-ring.is-pulled[data-zone='green'] .rim {
-  stroke: #3dffa0;
+.sim-ring.is-pulled[data-zone='gold'] .rim {
+  stroke: #ffb21a;
 }
 
-.sim-ring.is-pulled[data-zone='orange'] .rim {
-  stroke: #ff9d2e;
+.sim-ring.is-pulled[data-zone='silver'] .rim {
+  stroke: #abd6e3;
 }
 
 @keyframes sim-ring-hit {
@@ -2464,7 +2483,7 @@ button.button:disabled {
 
   .at-watch .sim-big,
   .at-lift .sim-big {
-    z-index: 2;
+    z-index: 3;
     top: 134px;
     font-size: min(15vw, 9svh);
     pointer-events: none;
@@ -2686,6 +2705,7 @@ button.button:disabled {
   .sim-say,
   .sim-start,
   .sim-arrow *,
+  .sim-ring.is-pulled .rim,
   .is-spotlit::after,
   .sim-big span {
     animation: none !important;

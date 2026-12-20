@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { GENTLE, mood } from './boil.js';
+import { timingZone } from './medals.js';
 import { POT_Y, SURFACE_Y } from './dims.js';
 
 // The camera operator. Each step has a shot; changing steps flies between them in
@@ -85,7 +86,7 @@ export function TimingRing({ game, svg }) {
       v.at = null;
       return;
     }
-    if (e.state === 'water' || !v.at) v.at = e.pos.clone(); // stays put when the egg leaves
+    if (e.state === 'water' || !v.at) (v.at ??= new THREE.Vector3()).copy(e.pos); // stays put when the egg leaves
     const { band, near } = game.target;
     const middle = (band[0] + band[1]) / 2; // always sits at the very top
     const from = middle - 36;
@@ -101,17 +102,16 @@ export function TimingRing({ game, svg }) {
       c.setAttribute('stroke-dasharray', `${(angle(high) - a).toFixed(2)} 360`);
       c.setAttribute('stroke-dashoffset', (-a).toFixed(2));
     };
-    v.parts ??= { dial: el.querySelector('.sim-ring-dial'), trail: el.querySelector('.trail'), orange: el.querySelector('.orange'), green: el.querySelector('.green'), needle: el.querySelector('.needle') };
-    const { dial, trail, orange, green, needle } = v.parts;
-    // the drawing starts at 3 o'clock; turn it so green lands at 12
+    v.parts ??= { dial: el.querySelector('.sim-ring-dial'), trail: el.querySelector('.trail'), silver: el.querySelector('.silver'), gold: el.querySelector('.gold'), needle: el.querySelector('.needle') };
+    const { dial, trail, silver, gold, needle } = v.parts;
+    // the drawing starts at 3 o'clock; turn it so gold lands at 12
     dial.setAttribute('transform', `rotate(${(-90 - angle(middle)).toFixed(2)} 50 50)`);
-    arc(orange, near);
-    arc(green, band);
+    arc(silver, near);
+    arc(gold, band);
     trail.setAttribute('stroke-dasharray', `${angle(mid).toFixed(2)} 360`);
     needle.setAttribute('transform', `rotate(${angle(mid).toFixed(2)} 50 50)`);
     el.classList.toggle('is-pulled', e.state !== 'water');
-    const within = ([low, high]) => mid >= low && mid <= high;
-    el.dataset.zone = within(band) ? 'green' : within(near) ? 'orange' : 'out';
+    el.dataset.zone = timingZone(game.target, mid);
   });
   return null;
 }

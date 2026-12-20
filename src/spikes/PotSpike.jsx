@@ -370,13 +370,15 @@ export default function PotSpike() {
           <circle className="rim" cx="50" cy="50" r="46.5" pathLength="360" strokeDasharray="300 360" />
           <circle className="track" cx="50" cy="50" r="41" pathLength="360" strokeDasharray="300 360" />
           <circle className="trail" cx="50" cy="50" r="41" pathLength="360" />
-          <circle className="orange" cx="50" cy="50" r="41" pathLength="360" />
-          <circle className="green" cx="50" cy="50" r="41" pathLength="360" />
+          <circle className="silver" cx="50" cy="50" r="41" pathLength="360" />
+          <circle className="gold" cx="50" cy="50" r="41" pathLength="360" />
           <g className="needle">
+            <circle cx="96.8" cy="50" r="2.2" />
             <path d="M85.2 50h11.6" />
             <path d="M85.2 50h11.6" />
           </g>
         </g>
+        <path className="aim" d="M46 -3 L50 2 L54 -3 Z" />
       </svg>
       <div className="sim-boil" ref={gauge} aria-hidden="true">
         <i />

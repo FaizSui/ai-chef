@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOIL_F, createEgg, heat, ICE_F, ICE_SECONDS, judge } from '../src/data/eggheat.js';
 import { GOALS } from '../src/spikes/guide.js';
-import { allGold, flameMedal, peelMedal, timingMedal } from '../src/spikes/medals.js';
+import { allGold, flameMedal, peelMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
 
 test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
   assert.equal(flameMedal({ spills: 0 }).grade, 'gold');
@@ -30,11 +30,22 @@ test('timing: gold and silver always means the egg came out right', () => {
       const { grade } = timingMedal({ goal, right, liftF });
       seen.add(grade);
       if (grade !== 'bronze') assert.ok(right, `${goal} at ${target}`);
-      // every degree drawn green or orange really does give the right yolk
+      // every degree drawn gold or silver really does give the right yolk
       const { near } = GOALS[goal];
       if (liftF >= near[0] && liftF <= near[1]) assert.ok(right, `${goal}: ${target} is on the ring but wrong`);
     }
     assert.ok(seen.size === 3, goal);
+  }
+});
+
+test('the ring uses exact temperatures even when the number rounds into gold', () => {
+  for (const goal of Object.values(GOALS)) {
+    const [start, end] = goal.band;
+    assert.equal(timingZone(goal, start), 'gold');
+    assert.equal(timingZone(goal, end), 'gold');
+    assert.equal(timingZone(goal, start - 0.01), 'silver');
+    assert.equal(timingZone(goal, end + 0.01), 'silver');
+    assert.equal(timingZone(goal, goal.near[1] + 0.01), 'out');
   }
 });
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BOWL, FLOOR_Y, PLATE, POT_H, POT_Y, SURFACE_Y } from './dims.js';
+import { timingZone } from './medals.js';
 import { BARE_SCALE, bareEgg } from './Peel.jsx';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
 import { EGG_HEAT_GLSL, THERMAL, withThermal } from './thermal.js';
@@ -477,7 +478,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         tag.classList.toggle('is-shown', show);
         if (show) {
           v.p.copy(pos);
-          v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y - 0.84 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
+          v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y - 0.98 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           const chilling = e.state === 'cooling' || e.state === 'ready';
@@ -487,12 +488,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
           else if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F · ${Math.round(e.u * ICE_SECONDS)} s in ice`;
           else if (game.step === 'lift') {
-            const [low, high] = game.target.band;
+            const [low] = game.target.band;
             const mid = Math.round(e.egg.T[0]);
-            const aiming = e.egg.T[0] >= low && e.egg.T[0] <= high;
-            if (aiming && !e.inBand) game.audio?.clink();
-            e.inBand = aiming;
-            tag.children[1].textContent = '';
+            const zone = timingZone(game.target, e.egg.T[0]);
+            if (zone === 'gold' && !e.inBand) game.audio?.clink();
+            e.inBand = zone === 'gold';
+            tag.children[1].textContent = zone === 'gold' ? 'Gold!' : zone === 'silver' ? 'Close' : mid < game.target.near[0] ? 'Early' : 'Late';
             // ticks faster and faster as the target gets close
             if (mid !== e.ticked && mid < low && mid >= low - 12 && (low - mid) % 3 === 0) game.audio?.tick();
             e.ticked = mid;

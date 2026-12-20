@@ -36,7 +36,7 @@ for (const [goal, { name, band }] of Object.entries(GOALS)) {
   });
 }
 
-test('the green window is tiny but fair, and a little late still gives the right yolk', () => {
+test('the gold window is tiny but fair, and a little late still gives the right yolk', () => {
   for (const [goal, { band }] of Object.entries(GOALS)) {
     const egg = createEgg('large');
     while (egg.T[white] < 160) heat(egg, 1, BOIL_F);
