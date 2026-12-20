@@ -12,7 +12,7 @@ import { Monitor } from './Monitor.jsx';
 import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
 import { allGold, flameMedal, MEDALS, peelMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
-import { BoilGauge, Director, Pointers } from './Director.jsx';
+import { BoilGauge, Director, Pointers, TimingRing } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
 import { Jug } from './Jug.jsx';
@@ -109,6 +109,7 @@ export default function PotSpike() {
   const bigRef = useRef(null);
   const arrow = useRef(null);
   const gauge = useRef(null);
+  const ring = useRef(null);
 
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
@@ -342,6 +343,7 @@ export default function PotSpike() {
               }}
             />
             <BoilGauge game={game} el={gauge} />
+            <TimingRing game={game} svg={ring} />
             <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
@@ -359,6 +361,14 @@ export default function PotSpike() {
         </defs>
         <circle r="38" />
         <path markerEnd="url(#sim-head)" />
+      </svg>
+      <svg className="sim-ring" ref={ring} viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="42" pathLength="360" strokeDasharray="320 360" />
+        <circle cx="50" cy="50" r="42" pathLength="360" />
+        <circle cx="50" cy="50" r="42" pathLength="360" />
+        <g>
+          <path d="M83.5 50h17" />
+        </g>
       </svg>
       <div className="sim-boil" ref={gauge} aria-hidden="true">
         <i />
@@ -379,7 +389,6 @@ export default function PotSpike() {
           <p key={i} ref={(el) => (tags.current[i] = el)}>
             <b />
             <span />
-            <i className="sim-aim" />
           </p>
         ))}
       </div>

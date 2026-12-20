@@ -36,7 +36,7 @@ for (const [goal, { name, band }] of Object.entries(GOALS)) {
   });
 }
 
-test('the gold window is short but fair, and a little late still gives the right yolk', () => {
+test('the green window is tiny but fair, and a little late still gives the right yolk', () => {
   for (const [goal, { band }] of Object.entries(GOALS)) {
     const egg = createEgg('large');
     while (egg.T[white] < 160) heat(egg, 1, BOIL_F);
@@ -54,7 +54,7 @@ test('the gold window is short but fair, and a little late still gives the right
     }
     if (process.env.SHOW) console.log(goal, 'appears after', warning.toFixed(1), 's, gold for', gold.toFixed(2), 's');
     assert.ok(warning > 2, `${goal}: only ${warning}s to get ready`);
-    assert.ok(gold > 1.1 && gold < 2, `${goal}: ${gold}s`);
+    assert.ok(gold > 0.5 && gold < 0.85, `${goal}: ${gold}s`);
     // half a second past gold
     for (let i = 0; i < 30; i++) heat(egg, (lift.rate(game, goal) * LAB_SPEED) / 60, BOIL_F);
     heat(egg, ICE_SECONDS, ICE_F);
@@ -67,7 +67,7 @@ test('a late soft egg and an early hard egg get different retry advice', () => {
   const early = judgeFor('hard', cook('hard', 110));
   assert.equal(late.title, 'Too long');
   assert.equal(early.title, 'Too soon');
-  assert.match(late.retry, /111 to 118°F/);
-  assert.match(early.retry, /160 to 166°F/);
+  assert.match(late.retry, /113 to 115°F/);
+  assert.match(early.retry, /161 to 163°F/);
   assert.equal(judgeFor('hard', 'hard').retry, '');
 });

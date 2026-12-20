@@ -288,7 +288,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     gl.domElement.setPointerCapture?.(ev.pointerId);
     gl.domElement.style.cursor = 'grabbing';
     if (e.state === 'water') {
-      game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(100, size.height * 0.12), progress: 0 };
+      game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(70, size.height * 0.09), progress: 0 };
       game.audio?.press();
       return;
     }
@@ -484,7 +484,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         tag.classList.toggle('is-shown', show);
         if (show) {
           v.p.copy(pos);
-          v.p.y = e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
+          v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y + 0.62 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           const chilling = e.state === 'cooling' || e.state === 'ready';
@@ -499,16 +499,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             const aiming = mid >= low && mid <= high;
             if (aiming && !e.inBand) game.audio?.clink();
             e.inBand = aiming;
-            tag.children[1].textContent = game.target.name + ' · ' + (aiming ? 'Now!' : mid < low ? 'Get ready' : 'Late! Hurry!');
+            tag.children[1].textContent = '';
             // ticks faster and faster as the target gets close
             if (mid !== e.ticked && mid < low && mid >= low - 12 && (low - mid) % 3 === 0) game.audio?.tick();
             e.ticked = mid;
-            tag.dataset.aim = aiming ? 'now' : mid < low ? 'soon' : 'late';
-            const scale = (f) => Math.max(0, Math.min(100, ((f - low + 24) / (high - low + 40)) * 100)) + '%';
-            const bar = tag.lastChild.style;
-            bar.setProperty('--lo', scale(low));
-            bar.setProperty('--hi', scale(high));
-            bar.setProperty('--at', scale(mid));
           }
         }
       }

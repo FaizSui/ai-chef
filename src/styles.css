@@ -2304,30 +2304,62 @@ button.button:disabled {
   color: #fff;
 }
 
-.at-lift .sim-tags p[data-aim='now'] {
-  background: #7a4b00;
-}
-
-.at-lift .sim-aim {
-  position: relative;
-  width: 210px;
-  height: 10px;
-  margin: 6px 4px 4px;
-  border-radius: 8px;
-  background: linear-gradient(to right, #69757a var(--lo), var(--yolk) var(--lo) var(--hi), #69757a var(--hi));
-}
-
-.at-lift .sim-aim::after {
-  content: '';
+/* the timing ring around the egg: green is gold, orange is silver */
+.sim-ring {
   position: absolute;
-  left: var(--at);
-  top: -4px;
-  width: 6px;
-  height: 18px;
-  border-radius: 4px;
-  transform: translateX(-50%);
-  background: white;
-  box-shadow: 0 0 0 1px #182125;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.sim-ring.is-shown {
+  opacity: 1;
+}
+
+/* starts at the top and runs clockwise */
+.sim-ring circle,
+.sim-ring g path {
+  transform-origin: 50px 50px;
+}
+
+.sim-ring circle {
+  fill: none;
+  stroke: rgba(10, 20, 26, 0.86);
+  stroke-width: 11;
+  transform: rotate(-70deg);
+}
+
+.sim-ring circle:nth-of-type(2) {
+  stroke: #ff9226;
+  stroke-width: 7;
+}
+
+.sim-ring circle:nth-of-type(3) {
+  stroke: #35e07a;
+  stroke-width: 11;
+}
+
+.sim-ring g path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  transform: rotate(-70deg) translateX(0);
+  filter: drop-shadow(0 0 1.2px #000);
+}
+
+.sim-ring[data-zone='green'] circle:nth-of-type(3) {
+  stroke: #8dffb9;
+  stroke-width: 14;
+}
+
+/* keep the medal's label clear of the heat bar */
+.at-boil .sim-pop {
+  top: 29%;
 }
 
 .sim-tags span {

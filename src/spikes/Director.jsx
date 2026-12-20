@@ -64,13 +64,60 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
   return null;
 }
 
+// How big the timing ring is on screen: a bit wider than the egg.
+const edge = new THREE.Vector3();
+function ringSize(camera, size, pos) {
+  const x = edge.copy(pos).project(camera).x;
+  return Math.abs(edge.copy(pos).setX(pos.x + 0.52).project(camera).x - x) * 0.5 * size.width;
+}
+
+const TURN = 320; // degrees the needle can travel
+/** The timing ring around the egg. The needle is the real temperature of the middle. */
+export function TimingRing({ game, svg }) {
+  const v = useMemo(() => ({ p: new THREE.Vector3(), at: null }), []);
+  useFrame(({ camera, size }) => {
+    const el = svg.current;
+    const e = game.eggs[game.focus];
+    if (!el) return;
+    const on = game.step === 'lift' && !game.moving && Boolean(e);
+    el.classList.toggle('is-shown', on);
+    if (!on) {
+      v.at = null;
+      return;
+    }
+    if (e.state === 'water' || !v.at) v.at = e.pos.clone(); // stays put when the egg leaves
+    const { band, near } = game.target;
+    const from = band[0] - 36;
+    const to = band[0] + 20;
+    const angle = (f) => Math.max(0, Math.min(1, (f - from) / (to - from))) * TURN;
+    const mid = e.state === 'water' ? e.egg.T[0] : e.liftF;
+    const r = ringSize(camera, size, v.at);
+    v.p.copy(v.at).project(camera);
+    el.style.width = el.style.height = `${(r * 2.5).toFixed(1)}px`;
+    el.style.transform = `translate(-50%, -50%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height).toFixed(1)}px)`;
+    const arc = (c, [low, high]) => {
+      const a = angle(low - 0.5);
+      c.setAttribute('stroke-dasharray', `${(angle(high + 0.5) - a).toFixed(2)} 360`);
+      c.setAttribute('stroke-dashoffset', (-a).toFixed(2));
+    };
+    const [, orange, green] = el.querySelectorAll('circle');
+    arc(orange, near);
+    arc(green, band);
+    el.querySelector('g').setAttribute('transform', `rotate(${angle(mid).toFixed(2)} 50 50)`);
+    const within = ([low, high]) => mid >= low - 0.5 && mid < high + 0.5;
+    el.dataset.zone = within(band) ? 'green' : within(near) ? 'orange' : 'out';
+  });
+  return null;
+}
+
 /** The bubble gauge, pinned to the front of the pot while you're keeping it gentle. */
 export function BoilGauge({ game, el }) {
+  const at = useRef(0);
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     const box = el.current;
     if (!box) return;
-    const on = game.step === 'boil' && !game.moving && game.waterF > 150 && game.pot.hold < 1;
+    const on = game.step === 'boil' && !game.moving;
     box.classList.toggle('is-shown', on);
     if (!on) return;
     v.set(0, POT_Y + 0.5, 1.15).project(camera);
@@ -78,7 +125,10 @@ export function BoilGauge({ game, el }) {
     const part = (n) => `${Math.min(100, Math.max(0, (n / 1.05) * 100)).toFixed(1)}%`;
     box.style.setProperty('--lo', part(GENTLE[0]));
     box.style.setProperty('--hi', part(GENTLE[1]));
-    box.style.setProperty('--at', part(game.boil.current));
+    // while it heats up, the marker climbs with the temperature, right to the edge of gentle
+    const warming = game.pot.boiled ? 0 : Math.max(0, Math.min(1, (game.waterF - 75) / 133)) * (GENTLE[0] - 0.02);
+    at.current += (Math.max(warming, game.boil.current) - at.current) * 0.16;
+    box.style.setProperty('--at', part(at.current));
     box.style.setProperty('--hold', game.pot.hold.toFixed(3));
     box.dataset.mood = mood(game);
   });
@@ -129,8 +179,8 @@ export function Pointers({ game, kind, svg }) {
     el.querySelector(':scope > circle').setAttribute('cy', a[1]);
     let d = '';
     if (kind === 'lift') {
-      const x = a[0] + Math.min(116, size.width * 0.29);
-      d = `M${x} ${a[1]}v-${Math.min(100, size.height * 0.12)}`;
+      const x = a[0] + ringSize(camera, size, egg.pos) + 34;
+      d = `M${x} ${a[1] + 20}v-${Math.min(70, size.height * 0.09)}`;
     } else if (kind === 'split') {
       d = `M${a[0] + 32} ${a[1]}h${Math.min(104, size.width * 0.26)}`;
     } else if (kind === 'egg') {

@@ -18,7 +18,7 @@ test('peel: fewer swipes is better', () => {
 });
 
 // Cook real (modeled) eggs to every temperature and check the medal never disagrees with the egg.
-test('timing: gold always means the egg came out right', () => {
+test('timing: gold and silver always means the egg came out right', () => {
   for (const goal of Object.keys(GOALS)) {
     const seen = new Set();
     for (let target = 70; target <= 195; target += 1) {
@@ -29,10 +29,12 @@ test('timing: gold always means the egg came out right', () => {
       const right = judge(egg) === goal;
       const { grade } = timingMedal({ goal, right, liftF });
       seen.add(grade);
-      if (grade === 'gold') assert.ok(right, `${goal} at ${target}`);
-      assert.equal(grade === 'bronze', !right);
+      if (grade !== 'bronze') assert.ok(right, `${goal} at ${target}`);
+      // every degree drawn green or orange really does give the right yolk
+      const { near } = GOALS[goal];
+      if (target >= near[0] && target <= near[1]) assert.ok(right, `${goal}: ${target} is on the ring but wrong`);
     }
-    assert.ok(seen.has('gold') && seen.has('bronze'), goal);
+    assert.ok(seen.size === 3, goal);
   }
 });
 

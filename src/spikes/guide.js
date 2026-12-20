@@ -7,12 +7,12 @@ const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
 // The temperatures to aim for are lower than the ones where yolk sets, because heat
 // keeps moving inward for a while after the egg leaves the pot. Checked against the model.
 export const GOALS = {
-  jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [111, 118], speed: 0.42, take: 'Pull it out at 111 to 118°F.' },
-  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [131, 136], speed: 0.42, take: 'Pull it out at 131 to 136°F.' },
-  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [160, 166], speed: 0.78, take: 'Pull it out at 160 to 166°F.' },
+  jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [113, 115], near: [108, 120], speed: 0.42 },
+  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [132, 134], near: [130, 138], speed: 0.5 },
+  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [161, 163], near: [155, 169], speed: 0.78 },
 };
-// The yellow target on the bar. It's well inside the range that gives the right
-// yolk, so a little late still works, for silver. Only judge() scores the egg.
+// The timing ring: `band` is the green part, `near` the orange around it. Both are
+// inside the range that gives the right yolk. Only judge() scores the egg itself.
 export function liftRate(mid, { band: [low], speed }) {
   return mid < low - 14 ? 1.3 : speed; // quick until the target comes into view, then steady, with no slowing down
 }
@@ -25,9 +25,9 @@ const WHY = {
   green: 'Too much time in the heat made a green ring.',
 };
 const RETRY = {
-  jammy: 'For soft, lift at 111 to 118°F.',
-  fudgy: 'For medium, lift at 131 to 136°F.',
-  hard: 'For hard, lift at 160 to 166°F.',
+  jammy: 'For soft, lift at 113 to 115°F.',
+  fudgy: 'For medium, lift at 132 to 134°F.',
+  hard: 'For hard, lift at 161 to 163°F.',
 };
 export function judgeFor(goal, result) {
   const off = RANK.indexOf(result) - RANK.indexOf(goal);
@@ -82,7 +82,7 @@ export const STEPS = [
     shot: { yaw: 0.06, lift: 0.17, r: 5.7, at: [0, 1.25, 0], side: -0.04, tall: { r: 5.8, up: 0.07, at: [0, 1.15, 0] } }, big: 'clock', rate: (g) => g.waterF >= 210 && (g.autoHeat || g.heatPointer !== null) ? 1.8 : 0, done: (g) => focus(g)?.white >= 160,
   },
   {
-    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : GOALS[goal].take), button: 'Take it out', press: (g) => g.lift(),
+    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : 'Pull it out when the needle hits green.'), button: 'Take it out', press: (g) => g.lift(),
     why: 'Heat keeps moving toward the middle after you lift.',
     shot: { yaw: -0.08, lift: 0.22, r: 6.1, at: [0.1, 1.3, 0], side: -0.04, tall: { r: 6.2, at: [0, 1.15, 0], up: 0.11 } }, big: 'clock', arrow: 'lift',
     rate: (g, goal) => g.waterF < 210 ? 0 : liftRate(focus(g)?.egg.T[0] ?? 0, GOALS[goal]), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),

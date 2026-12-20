@@ -11,11 +11,12 @@ export function flameMedal({ spills, helped }) {
   return { grade, note: helped ? 'With help' : spills ? plural(spills, 'spill') : 'No spills' };
 }
 
-/** Pulled the egg out at the right moment. Gold is inside the target zone on the bar. */
+/** Pulled the egg out at the right moment. Gold is green on the ring, silver is orange. */
 export function timingMedal({ goal, right, liftF }) {
-  const [low, high] = GOALS[goal].band;
   const mid = Math.round(liftF);
-  const grade = right ? (mid >= low && mid <= high ? 'gold' : 'silver') : 'bronze';
+  const inside = ([low, high]) => mid >= low && mid <= high;
+  const { band, near } = GOALS[goal];
+  const grade = right && inside(band) ? 'gold' : right && inside(near) ? 'silver' : 'bronze';
   return { grade, note: `Out at ${mid}°F` };
 }
 
