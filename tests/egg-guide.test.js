@@ -36,12 +36,38 @@ for (const [goal, { name, band }] of Object.entries(GOALS)) {
   });
 }
 
+test('the gold window is short but fair, and a little late still gives the right yolk', () => {
+  for (const [goal, { band }] of Object.entries(GOALS)) {
+    const egg = createEgg('large');
+    while (egg.T[white] < 160) heat(egg, 1, BOIL_F);
+    const game = { eggs: [{ egg }], focus: 0, waterF: BOIL_F };
+    let t = 0;
+    let warning = null;
+    let gold = 0;
+    while (Math.round(egg.T[0]) <= band[1]) {
+      if (Math.round(egg.T[0]) >= band[0]) {
+        warning ??= t;
+        gold += 1 / 60;
+      }
+      heat(egg, (lift.rate(game, goal) * LAB_SPEED) / 60, BOIL_F);
+      t += 1 / 60;
+    }
+    if (process.env.SHOW) console.log(goal, 'appears after', warning.toFixed(1), 's, gold for', gold.toFixed(2), 's');
+    assert.ok(warning > 2, `${goal}: only ${warning}s to get ready`);
+    assert.ok(gold > 1.1 && gold < 2, `${goal}: ${gold}s`);
+    // half a second past gold
+    for (let i = 0; i < 30; i++) heat(egg, (lift.rate(game, goal) * LAB_SPEED) / 60, BOIL_F);
+    heat(egg, ICE_SECONDS, ICE_F);
+    assert.equal(judge(egg), goal);
+  }
+});
+
 test('a late soft egg and an early hard egg get different retry advice', () => {
   const late = judgeFor('jammy', cook('jammy', 135));
   const early = judgeFor('hard', cook('hard', 110));
   assert.equal(late.title, 'Too long');
   assert.equal(early.title, 'Too soon');
-  assert.match(late.retry, /white sets/);
-  assert.match(early.retry, /160°F/);
+  assert.match(late.retry, /111 to 118°F/);
+  assert.match(early.retry, /160 to 166°F/);
   assert.equal(judgeFor('hard', 'hard').retry, '');
 });

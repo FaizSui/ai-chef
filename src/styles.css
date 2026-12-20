@@ -2304,10 +2304,14 @@ button.button:disabled {
   color: #fff;
 }
 
+.at-lift .sim-tags p[data-aim='now'] {
+  background: #7a4b00;
+}
+
 .at-lift .sim-aim {
   position: relative;
-  width: 150px;
-  height: 7px;
+  width: 210px;
+  height: 10px;
   margin: 6px 4px 4px;
   border-radius: 8px;
   background: linear-gradient(to right, #69757a var(--lo), var(--yolk) var(--lo) var(--hi), #69757a var(--hi));
@@ -2318,8 +2322,8 @@ button.button:disabled {
   position: absolute;
   left: var(--at);
   top: -4px;
-  width: 5px;
-  height: 15px;
+  width: 6px;
+  height: 18px;
   border-radius: 4px;
   transform: translateX(-50%);
   background: white;

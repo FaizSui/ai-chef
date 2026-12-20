@@ -499,8 +499,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             const aiming = mid >= low && mid <= high;
             if (aiming && !e.inBand) game.audio?.clink();
             e.inBand = aiming;
-            tag.children[1].textContent = game.target.name + ' · ' + (aiming ? 'Lift now!' : mid < low ? 'Heating' : 'Past target');
-            const scale = (f) => Math.max(0, Math.min(100, (f - 90) / 0.95)) + '%';
+            tag.children[1].textContent = game.target.name + ' · ' + (aiming ? 'Now!' : mid < low ? 'Get ready' : 'Late! Hurry!');
+            // ticks faster and faster as the target gets close
+            if (mid !== e.ticked && mid < low && mid >= low - 12 && (low - mid) % 3 === 0) game.audio?.tick();
+            e.ticked = mid;
+            tag.dataset.aim = aiming ? 'now' : mid < low ? 'soon' : 'late';
+            const scale = (f) => Math.max(0, Math.min(100, ((f - low + 24) / (high - low + 40)) * 100)) + '%';
             const bar = tag.lastChild.style;
             bar.setProperty('--lo', scale(low));
             bar.setProperty('--hi', scale(high));
