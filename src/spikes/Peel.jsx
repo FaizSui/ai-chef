@@ -250,7 +250,7 @@ export function Peel({ game }) {
       auto: false,
       next: 0, // when the next piece may come off
       touched: false,
-      last: null,
+      strips: [],
       readyAt: Infinity,
       taken: new Array(N).fill(false),
       dent: 0,
@@ -259,7 +259,6 @@ export function Peel({ game }) {
       swipes: 0, // counted for the medal
       helped: false,
       drag: null, // where the finger last was, while it's turning the egg
-      missed: 0, // how long you've been swiping without reaching any shell
       dentAt: new Array(DENTS).fill(0),
       crumb: 0,
       crumbs: Array.from({ length: CRUMBS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0, spin: 0 })),
@@ -268,7 +267,7 @@ export function Peel({ game }) {
       box: new THREE.Object3D(),
     };
     state.reset = () => {
-      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, last: null, readyAt: Infinity, dent: 0, turnAt: null, swipes: 0, helped: false, taps: 0, drag: null, missed: 0 });
+      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, strips: [], readyAt: Infinity, dent: 0, turnAt: null, swipes: 0, helped: false, taps: 0, drag: null });
       state.taken.fill(false);
       state.crumbs.forEach((o) => (o.life = 0));
       uniforms.dents.value.forEach((d) => d.set(0, 0, 0, 0));
@@ -392,6 +391,20 @@ export function Peel({ game }) {
       }
       const wants = (i) => !c.fly[i];
 
+      // Consume strokes at a steady pace even if the browser sent just one move.
+      if (c.phase === 'peel' && !c.auto && c.strips.length && c.time >= c.next) {
+        const { point, dir } = c.strips.shift();
+        const closest = (p) => seeds.reduce((best, seed, i) =>
+          wants(i) && (best < 0 || seed.dot(p) > seeds[best].dot(p)) ? i : best, -1);
+        const i = closest(point);
+        if (i >= 0) {
+          pull(i, dir);
+          const neighbor = closest(seeds[i]);
+          if (neighbor >= 0) pull(neighbor, dir);
+        }
+        c.next = c.time + 0.055;
+      }
+
       if (c.auto && !game.moving && c.time > c.next) {
         const i = c.phase === 'crack' ? (c.taps < TAPS ? c.taps * 5 + 3 : -1) : seeds.findIndex((_, k) => wants(k) && Math.abs(wrap(Math.atan2(seeds[k].x, seeds[k].z) + c.roll)) < 1.3);
         if (i >= 0) {
@@ -501,14 +514,25 @@ export function Peel({ game }) {
   useEffect(() => {
     const move = (ev) => {
       if (!c.drag || ev.pointerId !== c.drag.id) return;
-      const dx = ev.clientX - c.drag.x;
-      c.drag.x = ev.clientX;
+      const drag = c.drag;
+      const dx = ev.clientX - drag.x;
+      const dy = ev.clientY - drag.y;
+      drag.x = ev.clientX;
+      drag.y = ev.clientY;
+      if (c.phase === 'peel' && !c.auto && drag.strips < 4) {
+        drag.distance += Math.hypot(dx, dy);
+        const dir = new THREE.Vector3(dx, 0, dy).normalize();
+        while (drag.strips < 4 && drag.distance >= drag.strips * drag.radius * 0.3) {
+          c.strips.push({ point: drag.point, dir });
+          drag.strips++;
+        }
+      }
       // on the shell it turns a little, so the swipe still crosses new pieces
       c.rollTo += (dx / c.drag.radius) * (c.drag.onEgg && c.phase === 'peel' ? 0.4 : 1);
     };
     const end = (ev) => {
+      if (ev.type === 'pointerup') move(ev);
       if (c.drag && (ev.type === 'blur' || ev.pointerId === c.drag.id)) c.drag = null;
-      c.last = null;
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
@@ -525,44 +549,17 @@ export function Peel({ game }) {
     // how wide the egg looks on screen, so it turns at the speed of your finger
     const middle = egg.current.position.clone().project(camera);
     const side = egg.current.position.clone().add(new THREE.Vector3(0.24, 0, 0)).project(camera);
-    c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, radius: Math.max(30, Math.abs(side.x - middle.x) * 0.5 * size.width), onEgg };
-  };
-
-  const at = (ev) => {
-    const local = roller.current.worldToLocal(ev.point.clone());
-    return directionOf(local);
-  };
-  const swipe = (ev) => {
-    const d = at(ev);
-    const dir = c.last ? d.clone().sub(c.last).transformDirection(roller.current.matrixWorld) : null;
-    // fill in between two pointer positions, so a quick swipe doesn't skip pieces
-    const steps = c.last ? 4 : 1;
-    for (let k = 1; k <= steps; k++) {
-      const p = c.last ? c.last.clone().lerp(d, k / steps).normalize() : d;
-      if (c.time < c.next) break;
-      let i = nearest(p).a;
-      if (c.fly[i]) {
-        // already bare here: take the closest piece within a finger's reach, or, after
-        // a moment of swiping at nothing, the closest one anywhere
-        const reach = c.time - c.missed > 0.18 ? 4 : 0.75;
-        i = -1;
-        seeds.forEach((seed, n) => {
-          if (!c.fly[n] && seed.angleTo(p) < reach && (i < 0 || seed.angleTo(p) < seeds[i].angleTo(p))) i = n;
-        });
-      }
-      if (i >= 0) {
-        pull(i, dir);
-        // shell comes away in strips: the piece next to it goes too
-        let next = -1;
-        seeds.forEach((seed, n) => {
-          if (!c.fly[n] && seed.angleTo(seeds[i]) < 1 && (next < 0 || seed.angleTo(seeds[i]) < seeds[next].angleTo(seeds[i]))) next = n;
-        });
-        if (next >= 0) pull(next, dir);
-        c.next = c.time + 0.055;
-        c.missed = c.time;
-      }
+    const radius = Math.max(30, Math.abs(side.x - middle.x) * 0.5 * size.width);
+    const point = onEgg ? directionOf(roller.current.worldToLocal(ev.point.clone()))
+      : roller.current.worldToLocal(camera.position.clone()).normalize();
+    c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, y: ev.nativeEvent.clientY, radius, onEgg, point, distance: 0, strips: 1 };
+    // A quick fourth touch can start peeling before the crack animation finishes.
+    if (c.phase === 'crack' && c.taps >= TAPS) c.phase = 'peel';
+    if (c.phase === 'crack') crack(point);
+    else if (c.phase === 'peel') {
+      c.swipes++;
+      c.strips.push({ point, dir: null });
     }
-    c.last = d;
   };
 
   return (
@@ -577,20 +574,13 @@ export function Peel({ game }) {
             onPointerDown={(ev) => {
               if (!egg.current.visible || game.moving || c.auto) return;
               ev.stopPropagation();
-              c.last = null;
               grip(ev, true);
-              if (c.phase === 'crack') crack(at(ev));
-              else {
-                if (c.phase === 'peel') c.swipes += 1;
-                swipe(ev);
-              }
             }}
             onPointerMove={(ev) => {
-              if (!egg.current.visible || c.phase !== 'peel' || c.auto) return;
-              if (ev.buttons) swipe(ev);
-              else c.last = null;
+              if (ev.buttons && c.drag?.id === ev.pointerId && c.phase === 'peel') {
+                c.drag.point = directionOf(roller.current.worldToLocal(ev.point.clone()));
+              }
             }}
-            onPointerOut={() => (c.last = null)}
           />
         </group>
       </group>
@@ -600,7 +590,7 @@ export function Peel({ game }) {
         position={[PLATE[0], 0.06, PLATE[2]]}
         rotation-x={-Math.PI / 2}
         onPointerDown={(ev) => {
-          if (egg.current.visible && !game.moving && !c.auto) grip(ev, false);
+          if (egg.current.visible && !game.moving && !c.auto && c.phase === 'peel') grip(ev, false);
         }}
       >
         <circleGeometry args={[1.6, 24]} />
