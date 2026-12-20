@@ -1,39 +1,51 @@
-# Boiled egg playtest and changes
+# Round 2 playtest
 
-## What I found
+The workspace denied writes to C:\Users\faiza\Documents\ai-chef. The full working copy is C:\Users\faiza\Documents\Codex\2026-12-19\read-codex-prompt-md-in-this\work\round2. I copied the clean codex/round-2 checkout at e99a336 and kept that branch throughout. Nothing was pushed or merged.
 
-1. The biggest missed moment was in the ice. After seeing a center near 100°F, I got a cooling percentage and a result saying heat had not reached the middle. The model actually kept warming it. The one comparison that makes a soft egg surprising disappeared.
-2. The jug and knob respond to my hand. After the drop I had to press Thermal, read the instructions and watch the graph for roughly 11 seconds of cooking plus transitions. The timer, graph, egg and probe competed for attention. The boil was another wait, but at least the flame and bubbles visibly changed.
-3. On the first soft egg I could lift immediately. Grabbing stopped the clock and pulling straight up could put the egg back in the pot. Aiming off to the side felt disconnected from the temperature.
-4. One tap opened the egg. On replay the old result briefly appeared while the next egg was still traveling. At small desktop widths the replay buttons spilled outside the panel. Deliberately missing soft at 135°F told me what happened but gave little help with the next attempt.
+## What I saw before editing
 
-## What changed
+1. The egg lost the competition for attention just when its center mattered. In the step screenshots, the page went from teal to violet, the entire floor of the pot glowed yellow, and the flame and purple stove looked brighter than the yolk. At lift, a probe label could cover the dial. The green mark depended on both color and a very short reaction time.
+2. Three taps in one spot cracked the egg. Quick mouse swipes across it could leave enough shell that my test fell back to Peel it for me after six strokes. The old code limited the work per frame, so a quick flick could do less than a slow drag over the same distance.
+3. The ice bath started giving away the answer before I could make a prediction. In my deliberately late soft attempt, the middle went from 134°F to a peak of 153°F and came out medium. This is the comparison worth noticing.
+4. The plate, discarded shells, flying medal, duplicate tray and large verdict all competed at the reveal. The timing grade arrived late enough to change the headline a second time.
 
-- **Control time.** Hold the egg to run the simulation until the white sets. Let go to compare the warmer white with the cooler center. The graph is optional, the readings follow the egg and transitions are shorter. See src/spikes/guide.js, Director.jsx, Eggs.jsx, Probe.jsx, PotSpike.jsx, dims.js and src/styles.css.
-- **Time the pull.** A moving mark, target band and chime signal the lift. Short pulls settle back. Time keeps running up to the full upward stroke. A helper button commits immediately. The band guides the player and the original model scores the egg. See guide.js, Eggs.jsx, Director.jsx and SCIENCE.md.
-- **See carryover and open the egg.** Compare the center at lift with its live reading as the shell chills. Slide sideways on the plate to roll the two halves apart. A partial stroke stays open. The crack uses synthesized sound. See Eggs.jsx, audio.js, Probe.jsx, Director.jsx and guide.js.
-- **Compare attempts.** Results show the actual egg, center at lift, peak and a specific retry tip on a miss. Each requested style keeps its latest winning time until reload. The previous result clears on replay. Added a burner helper and keyboard focus for each shot. See PotSpike.jsx, Stove.jsx, guide.js, src/styles.css, README.md and tests/egg-guide.test.js.
+## Color and legibility
 
-No heat model edits or new dependencies. The simulation still uses 90 seconds of ice. The times below are game observations, not food preparation advice.
+| Element | Before | After |
+| --- | --- | --- |
+| Egg stops from 40°F to 212°F | #1d2496, #6f27bd, #cc367f, #ff8a2b, #ffe873 | #204982, #138bab, #ed7850, #ffb342, #fff2be |
+| Thermal page and type shadow | #100a26, #3a1a63 | #082f39, #05262c |
+| Active thermal switch | #8a2fb5, #cc367f, #ff8a2b gradient with white text and #5a1b4d shadow | #fbf1e0 with #12383d text and #b3a27f shadow |
+| Spotlight | rgba(8,5,24,0.60) | rgba(3,31,37,0.54) |
+| Ring track and needle outline | rgba(13,10,30,0.94), #0d0a1e | #09272e for both. White needle retained |
+| Close, best, best hit, outside hit | #ff9d2e, #3dffa0, #d8ffe9, #d98a4b | #abd6e3, #ffb21a, #fff2be, #d39876 |
 
-## Tests
+- src/spikes/thermal.js, Eggs.jsx, water.js, Peel.jsx and PotSpike.jsx share the ramp. The legend interpolates in linear light like the shader. Stop luminances rise from 0.067 to 0.215, 0.320, 0.539 and 0.885. Equipment previously used the full ramp. Its new linear RGB base blends (0.009, 0.036, 0.048) to (0.044, 0.158, 0.18), with 2.5% to 9% of the heat color added. Thermal flame tint went from (1, 0.95, 0.82) to (0.15, 0.12, 0.075). The legend explicitly describes the egg. See SCIENCE.md.
+- Director.jsx, Probe.jsx, guide.js, medals.js, Eggs.jsx, PotSpike.jsx and src/styles.css give the ring a fixed top pointer, thick gold target, thinner silver arc, outlined needle and Early, Close, Gold or Late text. The probe steps aside during lift. The ring and medal use the same exact temperatures. No changes to band, near, speed, volume or the heat model.
 
-I used automated Chrome with WebGL, mouse drags, screenshots and visible text. Before editing I completed two runs from Start, including a deliberate late soft egg, and cooked medium and hard on replay. I revisited the affected steps between changes. After the changes I played through all three goals and missed soft again.
+## Three gameplay changes
 
-| Requested | Pot time | Center at lift | Peak center | Outcome |
-| --- | --- | --- | --- | --- |
-| Soft | 5:33 | 98°F | 125°F | Soft |
-| Medium | 7:29 | 132°F | 151°F | Medium |
-| Hard | 9:47 | 160°F | 172°F | Hard |
-| Soft, intentionally late | 7:43 | 135°F | 154°F | Medium, too long |
+- Peel.jsx queues strips by distance and releases them at short intervals. Three taps and two full strokes work. Short strokes accumulate. A bare patch targets the closest remaining shell. The plate still turns the egg.
+- guide.js, dims.js, Eggs.jsx, PotSpike.jsx and src/styles.css pause before the first cooling calculation. Pick Hotter or Cooler. Both choices run the same 90 modeled seconds and show the measured rise. A wrong prediction never costs a medal.
+- PotSpike.jsx, Peel.jsx and src/styles.css show one verdict with one labelled medal row and clear the plate for the result. Shell pieces remain through opening. Timing is scored immediately. The smaller celebration leaves the yolk visible. Hover or screen reader text retains medal details. README.md explains the controls and the optional &fps=1 display.
 
-- Tested pausing and resuming heat, a short pull followed by a full pull, a partial split and a second stroke, and retaining the three times after a miss. Checked 1440 × 800 and 375 × 812. Completed a keyboard-only run with reduced motion and a simulated touch run from the thermal watch step through opening.
-- npm run build passed with the existing large chunk warning. A final full mouse run at 960 × 640 with Graph enabled produced a soft egg at 5:33. The timed boil check at 1440 × 800 reported 0 of 504 black frames using still=1, step=boil, heat=0.6 and timed=500.
-- node --test tests/egg-guide.test.js passed all four tests. Checked both ends of each aiming band at 30, 60 and 120 updates per second plus early and late feedback.
-- The original checkout was outside the writable workspace. I copied its clean codex/game-pass checkout at 159214b into writable storage and committed there. Vite started there, but localhost requests timed out. Playwright fulfilled the same localhost URLs directly from the built dist files. No push, branch switch or publication.
+## Verification
 
-## Still worth testing
+- Used Playwright mouse events in headless Chrome with WebGL. Before edits, played twice from Start through the result, including a high flame, a deliberately late soft attempt and medium and hard replays. Captured and compared all nine steps, title and result. Vite started on port 5174 but the browser could not reach localhost. The browser used the same URL with Playwright serving the built dist files directly. I closed the dev server.
+- The revised desktop run earned triple gold for soft. Medium and hard replays earned silver timing with gold flame and peel. All three times stayed visible.
 
-- Soft is a forgiving first win. A player can still follow the chime without understanding conduction. Next I would ask students to predict what the center will do in ice before showing the two readings, then see if they can explain the next egg.
-- The boil and four-second ice bath are still observational. The opening abstracts cutting and peeling. The full graph can compete with the scene on short screens. The celebration briefly crosses the egg.
-- I did not test on a physical phone, a school Chromebook, Safari, a screen reader or with students. I did not assess speaker loudness or verify GitHub Pages deployment. Check touch reach, sound and frame pacing on the demo laptop and a real phone.
+| Goal | Pot time | Middle at lift | Highest middle temperature |
+| --- | --- | --- | --- |
+| Soft | 6:27 | 115°F | 138°F |
+| Medium | 7:24 | 130°F | 150°F |
+| Hard | 9:21 | 155°F | 169°F |
+
+- Tested 1440 × 800 and 375 × 812. A reduced-motion keyboard run completed all nine steps with Enter. Emulated phone touch covered holding and releasing, a short pull, a late lift, peeling and opening. Tested repeated taps, two fast strokes, two strokes over the bare plate, a partial opening and a second stroke. A wrong prediction stayed paused for nearly five seconds, then showed 132°F rising to 151°F.
+- Checked thermal water, stove, ice bowl, shell cracks, loose pieces and plate. The jug leaves before Thermal is available, so I checked its visibility in Jug.jsx and the normal pour screenshot. I did not see a thermal jug in gameplay.
+- npm run build passed with the existing large chunk warning. node --test tests/*.test.js passed all 20 tests, including exact unrounded boundaries in tests/medals.test.js. Gold lasted 0.40, 0.35 and 0.30 seconds at 60 updates per second in tests/egg-guide.test.js. The requested still lift at cook=340 and timed=300 reported 0 of 304 frames black at 1440 × 800.
+
+## What still needs a real playtest
+
+- I did not test with students, a color-blind player, a screen reader, a physical phone or a school laptop. Browser timings here cannot establish performance on school hardware. I did not listen on classroom speakers or change the volume.
+- A player can still follow the top marker without predicting the yolk. Ask a student why the middle warmed in ice, then ask when they would lift a second egg. Check whether they can explain the difference before adding more prompts.
+- The plate is forgiving during peeling. Watch whether children discover that dragging beside the egg turns it. The result compresses spill and swipe details into hover text, which is less discoverable on touch.
