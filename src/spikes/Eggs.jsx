@@ -1,3 +1,4 @@
+import { Yolk } from './Yolks.jsx';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -516,9 +517,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         half.scale.setScalar(e.peeled ? BARE_SCALE : 1);
       }
       g.position.copy(pos);
+      const slump = open && e.result === 'runny-white';
+      if (slump) g.position.y -= 0.052;
       e.pop = Math.min(1, e.pop + dt * 2.2);
       const spring = 1 + Math.sin(e.pop * 9) * Math.exp(-e.pop * 5) * 0.35 * (open ? 1 : 0);
       g.scale.setScalar(spring);
+      if (slump) g.scale.set(1.055, 0.91, 0.82);
       // The two cut faces meet at the seam, then roll outward under the finger.
       const angle = onPlate ? (1 - e.split) * Math.PI / 2 : 0;
       cuts.current[e.i].rotation.y = angle;
@@ -530,9 +534,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         g.scale.z *= 1 - 0.095 * Math.sin(Math.PI * e.cut);
         for (const [half, sign] of [[cuts.current[e.i], 1], [others.current[e.i], -1]]) {
           half.scale.z *= 1 + sign * ratio;
-          half.scale.x *= 1 - 0.42 * ratio ** 2;
+          half.scale.x *= 1 - 0.42 * ratio ** 2 + sign * ratio * 0.56 * e.split;
           half.position.x = shift - sign * spread;
           half.position.y = -sign * e.offset * Math.sin(e.split * Math.PI);
+          half.position.z = 0;
         }
         v.q.setFromEuler(v.e.set(-1.55 + (0.7 - 0.4 * game.above) * e.split, 0, 0));
 
@@ -607,6 +612,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
   });
 
   return <>
+    <Yolk game={game} side={-1} still={still} />
+    <Yolk game={game} side={1} still={still} />
     <Utensils game={game} still={still} grab={grab} />
     {Array.from({ length: EGG_COUNT }, (_, i) => (
     <group key={i} ref={(o) => ((groups.current[i] = o), game.eggs[i] && (game.eggs[i].group = o))}>
