@@ -39,7 +39,7 @@ The creator doesn't like the colors at the timing ring, and is right. This is th
 Make the egg the hero of the thermal view. One idea is to let only the egg show the full range of heat colors, and keep the pot, stove and background dark and quiet. You're free to beat that. Choose new colors for the thermal scale and the ring that look good together and belong with the rest of the game.
 
 Whatever you choose:
-- Hotter must always read as hotter at a glance, and the legend has to match what's on screen. The scale is `HEAT_STOPS` in `thermal.js`, and it's used in shaders, the legend and the graph.
+- Hotter must always read as hotter at a glance, and the legend has to match what's on screen. The scale is `HEAT_STOPS` in `thermal.js`, and it's used in the shaders, the egg's cut face and the legend.
 - Good, close and missed have to be clear to someone who is color-blind, so don't rely on red against green alone.
 - White text and the needle have to stay readable on top of it.
 
