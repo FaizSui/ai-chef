@@ -248,6 +248,9 @@ export default function PotSpike() {
       pos: e.pos,
     };
     setResult(r);
+    // Grade on opening so the first visible verdict already includes Timing.
+    const timing = timingMedal({ goal, right: r.right, liftF: r.liftF });
+    setWon((old) => ({ ...old, timing }));
     if (r.right) setRecords((old) => ({ ...old, [goal]: r.time }));
   };
 
@@ -260,12 +263,8 @@ export default function PotSpike() {
         if (!reduced) game.celebrate(result.pos);
       } else game.audio.miss();
     }, reduced ? 50 : 1150);
-    const medal = setTimeout(() => award('timing', timingMedal({ goal, right: result.right, liftF: result.liftF })), 1900);
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(medal);
-    };
-  }, [step.id, result, game]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => clearTimeout(timer);
+  }, [step.id, result, game]);
 
   // When the shot settles, keyboard players can act without tabbing through the header.
   useEffect(() => {
@@ -322,7 +321,7 @@ export default function PotSpike() {
             <i key={i} />
           ))}
         </span>
-        {!numbers && !moving && <span key={step.id + (allGold(won) && !popping)}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? (allGold(won) && !popping ? 'Triple gold!' : result?.title) : ''}</span>}
+        {!numbers && !moving && <span key={step.id}>{step.id === 'start' ? 'Perfect boiled eggs' : step.big === 'result' ? (allGold(won) ? 'Triple gold!' : result?.title) : ''}</span>}
       </div>
 
       <div className="sim-canvas">
@@ -351,7 +350,7 @@ export default function PotSpike() {
             <BoilGauge game={game} el={gauge} />
             <TimingRing game={game} svg={ring} />
             <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
-            {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : <FpsMeter target={fpsRef} quality={quality} />}
+            {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : params.has('fps') && <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
           <Post quality={quality} />
         </Canvas>
@@ -417,7 +416,7 @@ export default function PotSpike() {
             ))}
           </ol>
         )}
-        {step.id !== 'start' && <MedalTray won={won} flying={popping} />}
+        {playing && <MedalTray won={won} flying={popping} />}
         <button type="button" className="sim-sound" aria-pressed={!muted} onClick={() => setMuted(game.audio.toggle())}>
           {muted ? 'Sound off' : 'Sound on'}
         </button>
@@ -463,23 +462,24 @@ export default function PotSpike() {
         <section className="sim-card is-result" aria-live="polite">
           <h2>{result.kind} · {result.time}</h2>
           <p className="sim-card-say">{result.why} {result.retry}</p>
-          <p className="sim-carry">Middle at lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
+          <p className="sim-carry">At lift <b>{result.lift}°F</b> → hottest <b>{result.peak}°F</b></p>
           <ul className="sim-won">
             {MEDALS.map(({ id, name }) => (
-              <li key={id}>
-                <Medal kind={id} grade={popping === id ? undefined : won[id]?.grade} />
+              <li key={id} title={won[id]?.note}>
+                <Medal kind={id} grade={won[id]?.grade} />
                 <b>{name}</b>
-                <span>{won[id]?.note ?? ' '}</span>
+                <span>{won[id]?.grade ?? 'Unplayed'}</span>
+                <span className="visually-hidden">{won[id]?.note}</span>
               </li>
             ))}
           </ul>
           {won.flame && won.flame.grade !== 'gold' && (
             <button type="button" className="sim-relight" onClick={relight}>
-              Try the flame again
+              Retry flame
             </button>
           )}
           <p className="sim-card-why">
-            {Object.keys(records).length === 3 ? 'All three! Same egg, different times.' : `${Object.keys(records).length} of 3 cooked to order. Pick an egg.`}
+            {Object.keys(records).length === 3 ? 'All three! Same egg, different times.' : `${Object.keys(records).length} of 3 done. Cook another egg.`}
           </p>
           <div className="sim-goals">
             {Object.entries(GOALS).map(([id, g]) => (
@@ -538,7 +538,7 @@ export default function PotSpike() {
         </div>
       )}
 
-      <p className="spike-fps" ref={fpsRef} aria-hidden="true" />
+      {params.has('fps') && <p className="spike-fps" ref={fpsRef} aria-hidden="true" />}
       {sheet && !STILL && (
         <div className="spike-sheet">
           <p>{sheet.note}</p>
@@ -573,7 +573,7 @@ function Sparks({ game }) {
       o.life = 1;
       o.p.copy(at).add(tmp.position.set(0, 0.3, 0));
       o.v.set(Math.cos(a) * out, 2.4 + Math.random() * 2.6, Math.sin(a) * out);
-      o.s = 0.025 + Math.random() * 0.05;
+      o.s = 0.012 + Math.random() * 0.018;
     }
   };
   useFrame((_, raw) => {

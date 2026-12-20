@@ -458,7 +458,7 @@ export function Peel({ game }) {
     }
 
     // --- pieces in the air and on the plate ---
-    const showing = ['peel', 'open', 'result'].includes(game.step);
+    const showing = game.step === 'peel' || game.step === 'open';
     for (let i = 0; i < N; i++) {
       const mesh = shards.current[i];
       const f = c.fly[i];

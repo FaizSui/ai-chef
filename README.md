@@ -37,7 +37,7 @@ To test the reduced-motion version (for people who turn off animations in their 
 
 ## Simulation quality tests
 The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling pot). Options you can add:
-- `&quality=low|medium|high` forces a quality level; otherwise it adapts to the device (an FPS counter shows in the top right).
+- `&quality=low|medium|high` forces a quality level; otherwise it adapts to the device (add `&fps=1` for the FPS counter).
 - `&heat=0.3` sets the starting heat.
 - `&capture=8&every=6` steps the scene frame by frame and shows 8 frames side by side, plus how long each frame took to render. `&ramp=1` sweeps the heat from 0 to 1 across the frames.
 
@@ -48,7 +48,7 @@ The rebuild's test scenes live at hidden URLs, for example `?spike=pot` (boiling
 - `&above=1` starts looking down into the pot.
 - `&step=watch&cook=240` starts at any step (ids are in `guide.js`), with an egg that has already cooked 240 seconds.
 
-**How it plays:** nine guided steps, from filling the pot to opening the egg. You pour from a jug, turn the knob on the stove itself and drag the eggs. Each step shows one exact instruction, highlights the thing to use, and moves on when you have done it, with the camera flying to the next shot. Hold the thermal egg to run time and release to inspect it. Pull up to lift it, watch the middle warm in ice, then slide the halves apart. The Graph button brings back the full plot. Keyboard players can press Enter on each focused action. At the end you can cook another egg soft, medium or hard. Winning times last until you reload. Run `node --test tests/egg-guide.test.js` to check the targets against the heat model.
+**How it plays:** nine guided steps, from filling the pot to opening the egg. You pour from a jug, turn the knob on the stove itself and drag the eggs. Each step shows one exact instruction, highlights the thing to use, and moves on when you have done it, with the camera flying to the next shot. Hold the thermal egg to run time and release to inspect it. Pull up at the thick gold mark. The narrow silver arc is close. Predict what happens to the middle in ice, tap three times, swipe off the shell and slide the halves apart. The Graph button brings back the full plot. Keyboard players can press Enter on each focused action. At the end you can cook another egg soft, medium or hard. Winning times last until you reload. Run `node --test tests/egg-guide.test.js` to check the targets against the heat model.
 
 - `guide.js`: the script. Every step's words, what finishes it, its camera shot and how fast egg time runs. Edit this to change the lesson.
 - `Director.jsx`: the camera moves and the drag arrow. `Table.jsx`: the ice bath and plate.
