@@ -12,7 +12,7 @@ import { Monitor } from './Monitor.jsx';
 import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
 import { allGold, flameMedal, MEDALS, peelMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
-import { BoilGauge, Director, Pointers, TimingRing } from './Director.jsx';
+import { BoilGauge, Director, Pointers } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
 import { Jug } from './Jug.jsx';
@@ -109,7 +109,6 @@ export default function PotSpike() {
   const bigRef = useRef(null);
   const arrow = useRef(null);
   const gauge = useRef(null);
-  const ring = useRef(null);
 
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
@@ -127,7 +126,6 @@ export default function PotSpike() {
   const [result, setResult] = useState(null);
   const [say, setSay] = useState('');
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
-  const [iceGuess, setIceGuess] = useState(null);
   const [graph, setGraph] = useState(false);
   const [above, setAbove] = useState(params.get('above') === '1');
   const game = useMemo(() => {
@@ -179,10 +177,7 @@ export default function PotSpike() {
     game.aboveTarget = 0;
     setAbove(false);
     if (id === 'watch' || id === 'lift') showHeat(true);
-    if (id === 'ice') {
-      setGraph(false);
-      setIceGuess(null);
-    }
+    if (id === 'ice') setGraph(false);
     if (['ice', 'peel', 'open'].includes(id)) showHeat(false); // back to real color for the reveal
   };
   // Every step change runs in this order: words out, camera move, new words in.
@@ -196,7 +191,6 @@ export default function PotSpike() {
   };
   game.step = step.id;
   game.target = GOALS[goal];
-  game.iceGuess = iceGuess;
 
   // Finishing a step: a beat to enjoy it, then the camera moves on.
   useEffect(() => {
@@ -348,7 +342,6 @@ export default function PotSpike() {
               }}
             />
             <BoilGauge game={game} el={gauge} />
-            <TimingRing game={game} svg={ring} />
             <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : params.has('fps') && <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
@@ -366,23 +359,6 @@ export default function PotSpike() {
         </defs>
         <circle r="38" />
         <path markerEnd="url(#sim-head)" />
-      </svg>
-      <svg className="sim-ring" ref={ring} viewBox="0 0 100 100" aria-hidden="true">
-        <circle className="dim" cx="50" cy="50" r="450" />
-        {/* every arc starts at the same place; TimingRing sets how long each one is */}
-        <g className="sim-ring-dial">
-          <circle className="rim" cx="50" cy="50" r="46.5" pathLength="360" strokeDasharray="300 360" />
-          <circle className="track" cx="50" cy="50" r="41" pathLength="360" strokeDasharray="300 360" />
-          <circle className="trail" cx="50" cy="50" r="41" pathLength="360" />
-          <circle className="silver" cx="50" cy="50" r="41" pathLength="360" />
-          <circle className="gold" cx="50" cy="50" r="41" pathLength="360" />
-          <g className="needle">
-            <circle cx="96.8" cy="50" r="2.2" />
-            <path d="M85.2 50h11.6" />
-            <path d="M85.2 50h11.6" />
-          </g>
-        </g>
-        <path className="aim" d="M46 -3 L50 2 L54 -3 Z" />
       </svg>
       <div className="sim-boil" ref={gauge} aria-hidden="true">
         <i />
@@ -403,6 +379,7 @@ export default function PotSpike() {
           <p key={i} ref={(el) => (tags.current[i] = el)}>
             <b />
             <span />
+            <i className="sim-aim" />
           </p>
         ))}
       </div>
@@ -436,19 +413,7 @@ export default function PotSpike() {
         <section className={`sim-say ${done && step.cheer ? 'is-done' : ''}`} key={step.id} aria-live="polite">
           <div>
             <h2>{done && step.cheer ? (typeof step.cheer === 'function' ? step.cheer(game) : step.cheer) : say}</h2>
-            {step.id !== 'ice' && <p>{step.why}</p>}
-            {step.id === 'ice' && (iceGuess ? (
-              <p>You picked {iceGuess}. {step.why}</p>
-            ) : (
-              <div className="sim-guess">
-                {['Hotter', 'Cooler'].map((choice) => (
-                  <button key={choice} type="button" className="sim-action" disabled={moving || leaving}
-                    onClick={() => { game.audio.press(); setIceGuess(choice.toLowerCase()); }}>
-                    {choice}
-                  </button>
-                ))}
-              </div>
-            ))}
+            <p>{step.why}</p>
           </div>
           {step.button && (
             <button type="button" className="sim-action" disabled={moving || done || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>

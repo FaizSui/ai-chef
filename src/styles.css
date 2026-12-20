@@ -1947,23 +1947,6 @@ button.button:disabled {
   animation: sim-fade-in 0.35s ease 0.3s backwards;
 }
 
-.sim-guess {
-  display: flex;
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.sim-page .sim-guess button.sim-action {
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-}
-
-.sim-page .sim-guess button:last-child {
-  background: #abd6e3;
-  box-shadow: 0 5px 0 #6395a4;
-}
-
 .sim-say h2 {
   margin: 0;
   font-family: var(--loud);
@@ -2332,19 +2315,6 @@ button.button:disabled {
   color: #fff;
 }
 
-/* The timing ring: a slim gauge in the stove's cream, with the green notch at
-   12 o'clock. Green is gold, orange is silver. */
-.sim-ring {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  overflow: visible;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-
 .at-watch .sim-big,
 .at-lift .sim-big {
   z-index: 3;
@@ -2354,106 +2324,6 @@ button.button:disabled {
 
 .at-lift .sim-arrow circle {
   display: none;
-}
-
-.at-lift .sim-arrow {
-  z-index: 3; /* above the spotlight's dark */
-}
-
-.sim-ring.is-shown {
-  opacity: 1;
-}
-
-.sim-ring circle,
-.sim-ring path {
-  fill: none;
-  stroke-linecap: round;
-}
-
-/* everything outside the ring goes dark, like a spotlight */
-.sim-ring .dim {
-  stroke: rgba(3, 31, 37, 0.54);
-  stroke-width: 806;
-}
-
-.sim-ring .rim {
-  stroke: #f6ead2;
-  stroke-width: 1.3;
-}
-
-.sim-ring .track {
-  stroke: #09272e;
-  stroke-width: 7.4;
-}
-
-.sim-ring .trail {
-  stroke: #f6ead2;
-  stroke-width: 2;
-  opacity: 0.75;
-}
-
-.sim-ring .silver {
-  stroke: #abd6e3;
-  stroke-width: 4.2;
-  stroke-linecap: butt;
-}
-
-.sim-ring .gold {
-  stroke: #ffb21a;
-  stroke-width: 9;
-  stroke-linecap: butt;
-}
-
-.sim-ring .aim {
-  fill: var(--yolk);
-  stroke: #09272e;
-  stroke-linejoin: round;
-  stroke-width: 0.8;
-}
-
-.sim-ring .needle circle {
-  fill: white;
-  stroke: #09272e;
-  stroke-width: 1.2;
-}
-
-/* a dark outline under a white line, so it reads on any color */
-.sim-ring .needle path:first-child {
-  stroke: #09272e;
-  stroke-width: 4.2;
-}
-
-.sim-ring .needle path:last-child {
-  stroke: #fff;
-  stroke-width: 1.9;
-}
-
-.sim-ring[data-zone='gold'] .gold {
-  stroke: #fff2be;
-  stroke-width: 10;
-}
-
-/* the moment you pull: the ring jumps outward in the color you hit */
-.sim-ring.is-pulled .rim {
-  transform-origin: 50px 50px;
-  stroke: #d39876;
-  stroke-width: 3;
-  animation: sim-ring-hit 0.32s ease-out forwards;
-}
-
-.sim-ring.is-pulled[data-zone='gold'] .rim {
-  stroke: #ffb21a;
-}
-
-.sim-ring.is-pulled[data-zone='silver'] .rim {
-  stroke: #abd6e3;
-}
-
-@keyframes sim-ring-hit {
-  to {
-    transform: scale(1.28);
-    opacity: 0;
-  }
 }
 
 /* keep the medal's label clear of the heat bar */
@@ -2468,6 +2338,74 @@ button.button:disabled {
 
 .sim-tags span:empty {
   display: none;
+}
+
+/* The timing bar above the egg: gold is the window, light blue is close. */
+.sim-aim {
+  display: none;
+}
+
+.sim-tags .is-aiming {
+  z-index: 4;
+  padding: 8px 12px 14px;
+  border-radius: 14px;
+  background: #0b1b1f;
+}
+
+.sim-tags .is-aiming .sim-aim {
+  position: relative;
+  display: block;
+  width: min(264px, 66vw);
+  height: 14px;
+  margin-top: 9px;
+  border-radius: 7px;
+  background: linear-gradient(
+    to right,
+    #47585d var(--near-lo),
+    #abd6e3 var(--near-lo) var(--lo),
+    #ffb21a var(--lo) var(--hi),
+    #abd6e3 var(--hi) var(--near-hi),
+    #47585d var(--near-hi)
+  );
+}
+
+/* the gold window stands taller, so it's easy to find */
+.sim-aim::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: var(--lo);
+  width: calc(var(--hi) - var(--lo));
+  border-radius: 3px;
+  background: #ffb21a;
+}
+
+.sim-aim::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  left: var(--at);
+  width: 5px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 0 2px #0b1b1f;
+  transform: translateX(-50%);
+}
+
+.sim-tags [data-zone='gold'] .sim-aim::before {
+  background: #fff2be;
+}
+
+.sim-tags .is-pulled .sim-aim::after {
+  animation: sim-aim-hit 0.3s ease-out;
+}
+
+@keyframes sim-aim-hit {
+  40% {
+    transform: translateX(-50%) scale(1.5, 1.35);
+  }
 }
 
 @media (max-width: 1080px) and (min-aspect-ratio: 11/10) {
@@ -2739,7 +2677,7 @@ button.button:disabled {
   .sim-say,
   .sim-start,
   .sim-arrow *,
-  .sim-ring.is-pulled .rim,
+  .sim-tags .is-pulled .sim-aim::after,
   .is-spotlit::after,
   .sim-big span {
     animation: none !important;

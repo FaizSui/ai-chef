@@ -38,7 +38,7 @@ test('timing: gold and silver always means the egg came out right', () => {
   }
 });
 
-test('the ring uses exact temperatures even when the number rounds into gold', () => {
+test('the bar uses exact temperatures even when the number rounds into gold', () => {
   for (const goal of Object.values(GOALS)) {
     const [start, end] = goal.band;
     assert.equal(timingZone(goal, start), 'gold');

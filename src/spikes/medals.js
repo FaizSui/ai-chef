@@ -11,7 +11,7 @@ export function flameMedal({ spills, helped }) {
   return { grade, note: helped ? 'With help' : spills ? plural(spills, 'spill') : 'No spills' };
 }
 
-// The ring and the medal must agree even when the displayed degrees round up.
+// The bar and the medal must agree even when the displayed degrees round up.
 export function timingZone({ band, near }, middle) {
   const inside = ([low, high]) => middle >= low && middle <= high;
   return inside(band) ? 'gold' : inside(near) ? 'silver' : 'out';

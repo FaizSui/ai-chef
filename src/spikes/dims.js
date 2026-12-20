@@ -23,7 +23,6 @@ export function createGame() {
     step: 'start', // id of the current guide step
     rate: 0, // how fast egg time runs (1 = 40 times real life)
     replay: false,
-    iceGuess: null,
     gesture: null,
     heatPointer: null,
     autoHeat: false,

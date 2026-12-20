@@ -386,8 +386,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           } else e.state = 'home';
         }
       } else if (e.state === 'cooling') {
-        // Freeze before the first heat step so the prediction can't change the score.
-        const part = game.step === 'ice' && game.iceGuess && !game.moving ? Math.min(1 - e.u, dt / ICE_TIME) : 0;
+        const part = game.step === 'ice' && !game.moving ? Math.min(1 - e.u, dt / ICE_TIME) : 0; // wait for the camera, so you see it all
         e.u += part;
         if (part > 0) heat(e.egg, part * ICE_SECONDS, ICE_F);
         pos.y = IN_BOWL[1] + Math.sin(t * 2.2) * 0.025 * (1 - e.u);
@@ -476,28 +475,40 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const tag = tags.current[e.i];
       if (tag) {
         const show = !game.moving && ((e.state === 'water' && (inside || game.step === 'lift' || game.step === 'watch')) || e.state === 'cooling' || e.state === 'ready');
-        tag.classList.toggle('is-shown', show);
+        // the moment you pull, the bar freezes so you can see where you stopped
+        const pulled = game.step === 'lift' && !game.moving && e.state === 'toBowl';
+        tag.classList.toggle('is-shown', show || pulled);
+        tag.classList.toggle('is-pulled', pulled);
+        tag.classList.toggle('is-aiming', game.step === 'lift' && (e.state === 'water' || pulled));
         if (show) {
           v.p.copy(pos);
-          v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y - 0.98 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
+          v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y + 0.36 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           const chilling = e.state === 'cooling' || e.state === 'ready';
           tag.firstChild.textContent = chilling
             ? `Middle: ${Math.round(e.liftF)}°F → ${Math.round(e.egg.T[0])}°F`
             : `${Math.round(e.egg.T[0])}°F in the middle`;
-          if (chilling && !game.iceGuess) {
-            tag.firstChild.textContent = `Middle at lift: ${Math.round(e.liftF)}°F`;
-            tag.children[1].textContent = 'Paused';
-          } else if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
+          if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
           else if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F · ${Math.round(e.u * ICE_SECONDS)} s in ice`;
           else if (game.step === 'lift') {
-            const [low] = game.target.band;
+            const { band, near } = game.target;
+            const [low] = band;
             const mid = Math.round(e.egg.T[0]);
             const zone = timingZone(game.target, e.egg.T[0]);
             if (zone === 'gold' && !e.inBand) game.audio?.clink();
             e.inBand = zone === 'gold';
-            tag.children[1].textContent = zone === 'gold' ? 'Gold!' : zone === 'silver' ? 'Close' : e.egg.T[0] < game.target.near[0] ? 'Early' : 'Late';
+            tag.children[1].textContent = zone === 'gold' ? 'Gold!' : zone === 'silver' ? 'Close' : e.egg.T[0] < near[0] ? 'Early' : 'Late';
+            tag.dataset.zone = zone;
+            // the bar: 20 degrees before the gold window to 10 after
+            const from = (band[0] + band[1]) / 2 - 20;
+            const part = (f) => `${Math.max(0, Math.min(100, ((f - from) / 30) * 100)).toFixed(2)}%`;
+            const bar = tag.lastChild.style;
+            bar.setProperty('--near-lo', part(near[0]));
+            bar.setProperty('--lo', part(band[0]));
+            bar.setProperty('--hi', part(band[1]));
+            bar.setProperty('--near-hi', part(near[1]));
+            bar.setProperty('--at', part(e.egg.T[0]));
             // ticks faster and faster as the target gets close
             if (mid !== e.ticked && mid < low && mid >= low - 12 && (low - mid) % 3 === 0) game.audio?.tick();
             e.ticked = mid;
