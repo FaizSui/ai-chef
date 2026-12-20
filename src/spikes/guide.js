@@ -67,7 +67,10 @@ export const STEPS = [
     shot: { yaw: -0.14, lift: 0.5, r: 7, up: 0.075, at: [0.05, 1.3, 0.35] }, big: 'water', arrow: 'knob', done: (g) => g.pot.hold >= 1,
   },
   {
-    id: 'egg', cheer: 'It’s in!', title: 'Lower in an egg', say: () => 'Drag an egg into the water.', button: 'Drop it in for me', press: (g) => g.toss(),
+    id: 'egg', cheer: (g) => focus(g)?.rough ? 'Splash! Hold longer for a softer landing.' : 'Gently in!', title: 'Lower in an egg', say: (g) => {
+      const held = g.eggs.find((e) => e.state === 'held');
+      return !held ? 'Drag an egg over the pot.' : held.depth >= 0.75 ? 'Release gently!' : 'Hold over the middle to lower it.';
+    }, button: 'Drop it in for me', press: (g) => g.toss(),
     why: 'It’s straight from the fridge, so the whole egg is about 40°F.',
     shot: { yaw: -0.1, lift: 0.46, r: 8, at: [-0.5, 1.1, 0.2], tall: { r: 8, at: [0, 1.1, 0.9], up: 0.05 } }, arrow: 'egg', done: (g) => focus(g)?.state === 'water',
   },
@@ -92,13 +95,9 @@ export const STEPS = [
   },
   {
     id: 'ice', title: 'Cool it in ice water',
-    say: () => 'Tap the egg when the marker hits gold.', button: 'Take it out', press: (g) => g.iceOut(),
-    cheer: (g) => {
-      const e = focus(g);
-      const rise = Math.round(e.egg.max[0]) - Math.round(e.liftF);
-      return rise > 0 ? `The middle warmed by ${rise}°F!` : 'The middle barely changed.';
-    },
-    why: 'Heat inside still warms the middle. Gold is when it stops.',
+    arrow: 'stir', say: () => 'Stir the egg in a circle and a half.', button: 'Stir for me', press: (g) => g.stir(),
+    cheer: 'Chilled and ready!',
+    why: 'Start on the egg. Either direction works.',
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
   },
   {
@@ -109,8 +108,8 @@ export const STEPS = [
     shot: { yaw: 0.02, lift: 1.02, r: 2.25, at: [2.5, 0.3, 3.2], tall: { r: 2.5, up: 0.08 } }, arrow: 'tap', done: (g) => Boolean(focus(g)?.peeled),
   },
   {
-    id: 'open', title: 'Open it up', say: () => 'Slide the egg halves apart.', button: 'Open it for me', press: (g) => g.open(),
-    why: 'Once egg turns firm, cooling it can’t turn it back.',
+    id: 'open', title: 'Open it up', say: () => 'Drag down to slice the egg.', button: 'Slice for me', press: (g) => g.open(),
+    why: 'Start in the center for even halves.',
     shot: { yaw: 0.02, lift: 1.15, r: 2.8, at: [2.5, 0.32, 3.2], tall: { r: 3.2, up: 0.07 } }, arrow: 'split', done: (g) => focus(g)?.state === 'open',
   },
   { id: 'result', big: 'result', shot: { yaw: 0.02, lift: 0.92, r: 2.9, at: [2.5, 0.36, 3.12], side: 0.12, tall: { r: 3.3, up: 0.17 } } },

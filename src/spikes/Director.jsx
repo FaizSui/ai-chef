@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { GENTLE, mood } from './boil.js';
-import { POT_Y, SURFACE_Y } from './dims.js';
+import { BOWL, POT_Y, SURFACE_Y } from './dims.js';
 
 // The camera operator. Each step has a shot; changing steps flies between them in
 // one smooth arc that pulls back in the middle, the way a crane shot does.
@@ -125,15 +125,21 @@ export function Pointers({ game, kind, svg }) {
       return;
     }
     const egg = kind === 'egg' ? game.eggs.find((e) => e.state === 'home') : game.eggs[game.focus];
-    const busy = game.moving || (game.step === 'peel' && (game.peel?.touched || egg?.state !== 'plated')) || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
+    const busy = game.moving || (kind === 'stir' && (egg?.ice?.auto || egg?.state !== 'cooling')) || (game.step === 'peel' && (game.peel?.touched || egg?.state !== 'plated')) || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
     el.classList.toggle('is-shown', Boolean(kind && egg && !busy));
     if (!kind || !egg || busy) return;
     const a = px(v.a.copy(egg.pos));
     el.querySelector(':scope > circle').setAttribute('cx', a[0]);
     el.querySelector(':scope > circle').setAttribute('cy', a[1]);
     let d = '';
-    if (kind === 'split') {
-      d = `M${a[0] + 32} ${a[1]}h${Math.min(104, size.width * 0.26)}`;
+    if (kind === 'stir') {
+      for (let i = 0; i <= 30; i++) {
+        const angle = 0.3 + i * 0.18;
+        const [x, y] = px(v.b.set(BOWL[0] + 0.52 * Math.cos(angle), 0.54, BOWL[2] + 0.52 * Math.sin(angle)));
+        d += (i ? 'L' : 'M') + x + ' ' + y;
+      }
+    } else if (kind === 'split') {
+      d = `M${a[0]} ${a[1] + 30}v${Math.min(104, size.height * 0.13)}`;
     } else if (kind === 'egg') {
       const b = px(v.b.set(-0.15, POT_Y + SURFACE_Y + 0.12, 0.1));
       const top = Math.min(a[1], b[1]) - size.height * 0.13;

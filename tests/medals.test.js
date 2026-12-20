@@ -60,12 +60,10 @@ test('the title is only for four golds', () => {
   assert.ok(!allGold({ pour: gold, flame: gold, timing: gold, peel: { grade: 'silver' } }));
 });
 
-test('timing: the medal is the weaker of the pot and the ice', () => {
-  const liftF = (GOALS.jammy.band[0] + GOALS.jammy.band[1]) / 2;
-  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'gold' }).grade, 'gold');
-  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'silver' }).grade, 'silver');
-  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'out' }).grade, 'bronze');
-  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF: GOALS.jammy.near[0], ice: 'gold' }).grade, 'silver');
+test('only the lift is timed', () => {
+  const liftF = GOALS.jammy.band[0];
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF }).grade, 'gold');
+  assert.equal(timingMedal({ goal: 'jammy', right: false, liftF }).grade, 'bronze');
 });
 
 test('ice: gold starts when the middle stops warming, and lasts about a third of a second', () => {

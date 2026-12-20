@@ -124,8 +124,17 @@ export function createAudio() {
         burst(t, 'bandpass', 1500, 420, 0.28 + strength * 0.2, 1.1 * strength + 0.25);
         for (let i = 0; i < 3 + strength * 7; i++) bubble(t + 0.04 + Math.random() * 0.35, 3 + Math.random() * 7, 0.32 * (0.5 + strength));
       })(),
+    ice: play((t) => {
+      const f = 1450 + Math.random() * 540;
+      tone(t, f, f * 0.98, 0.085, 0.11);
+      tone(t + 0.035, f * 1.52, f * 1.5, 0.055, 0.06);
+    }),
+    rattle: play((t) => {
+      for (const d of [0, 0.05, 0.13]) tone(t + d, 730 + Math.random() * 80, 480, 0.046, 0.12);
+    }),
+    slice: play((t) => burst(t, 'bandpass', 1800 + Math.random() * 300, 700, 0.18, 0.16)),
     clink: play((t) => {
-      tone(t, 2350, 2300, 0.07, 0.2);
+      tone(t, 2260 + Math.random() * 180, 2300, 0.07, 0.2);
       tone(t, 3720, 3650, 0.045, 0.11);
       burst(t, 'bandpass', 900, 500, 0.04, 0.1);
     }),
@@ -157,7 +166,7 @@ export function createAudio() {
     clean: play((t) => [784, 1175, 1568].forEach((f, i) => tone(t + 0.2 + i * 0.07, f, f, 0.3, 0.2, 'triangle'))),
     tick: play((t) => burst(t, 'bandpass', 3200, 1800, 0.018, 0.7, 2)),
     press: play((t) => {
-      tone(t, 300, 190, 0.06, 0.34, 'triangle');
+      tone(t, 288 + Math.random() * 24, 190, 0.06, 0.34, 'triangle');
       burst(t, 'highpass', 2400, 2400, 0.012, 0.2);
     }),
     camera: play((t) => {

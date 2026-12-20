@@ -16,12 +16,26 @@ export function Table({ game }) {
   const bowlRef = useRef();
   const bowlSlide = useRef(early() ? 1 : 0);
   const cubeRefs = useRef([]);
-  useFrame((_, dt) => {
+  const wake = useRef();
+  const current = useRef(0);
+  const lastHit = useRef(0);
+  useFrame(({ clock }, dt) => {
+    const turn = game.eggs?.[game.focus]?.ice?.turn ?? 0;
+    current.current += (turn - current.current) * Math.min(1, dt * 6);
+    const angle = current.current * 0.32;
+    const speed = Math.min(1, Math.abs(turn - current.current) * 2);
+    wake.current.visible = game.step === 'ice' && speed > 0.04;
+    wake.current.rotation.y = -current.current;
+    for (const arc of wake.current.children) arc.material.opacity = speed * 0.58;
     // ice cubes get nudged aside by the egg as you slide it around
     const egg = game.iceEgg;
     cubeRefs.current.forEach((m, i) => {
       if (!m) return;
-      const [x, z] = CUBES[i];
+      const [a, b, r0] = CUBES[i];
+      const x = a * Math.cos(angle) - b * Math.sin(angle);
+      const z = b * Math.cos(angle) + a * Math.sin(angle);
+      m.rotation.y = r0 * 2.3 - angle;
+      m.position.y = 0.5 + (i % 3) * 0.025 + speed * 0.034 * Math.sin(i + clock.elapsedTime * 9);
       let tx = x;
       let tz = z;
       if (egg && game.step === 'ice') {
@@ -29,6 +43,10 @@ export function Table({ game }) {
         const dz = z - (egg.z - BOWL[2]);
         const d = Math.hypot(dx, dz);
         if (d < 0.36) {
+          if (speed > 0.1 && clock.elapsedTime > lastHit.current + 0.21) {
+            lastHit.current = clock.elapsedTime;
+            game.audio?.ice();
+          }
           const push = (0.36 - Math.max(d, 0.001)) / Math.max(d, 0.001);
           tx += dx * push;
           tz += dz * push;
@@ -83,6 +101,14 @@ export function Table({ game }) {
         <mesh position={[0, 0.48, 0]} rotation-x={-Math.PI / 2} material={water} receiveShadow>
           <circleGeometry args={[0.79, 56]} />
         </mesh>
+        <group ref={wake} position-y={0.492}>
+          {[0.36, 0.56, 0.68].map((radius, i) => (
+            <mesh key={i} rotation-x={-Math.PI / 2}>
+              <ringGeometry args={[radius, radius + 0.013, 40, 1, 2 * i, 1.6]} />
+              <meshBasicMaterial transparent color="#edffff" depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
         {CUBES.map(([x, z, r], i) => (
           <mesh key={i} ref={(m) => (cubeRefs.current[i] = m)} geometry={cube} material={ice} position={[x, 0.5 + (i % 3) * 0.025, z]} rotation={[r * 0.5, r * 2.3, r * 0.7]} castShadow />
         ))}
