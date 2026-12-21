@@ -191,7 +191,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, bend: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, bend: 0, lean: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -221,6 +221,14 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     // the halves split where the line crossed the egg's middle
     const across = points.reduce((best, p) => (Math.abs(p[1] - mid[1]) < Math.abs(best[1] - mid[1]) ? p : best));
     e.offset = THREE.MathUtils.clamp(((across[0] - mid[0]) / width) * 2 * LIE, -0.102, 0.102);
+    // A crooked line cuts a lopsided egg: it bows toward one side, so that half
+    // comes out bigger and the cut faces slant. `lean` is which way and how much.
+    const [ax, ay] = points[0];
+    const [bx, by] = points[points.length - 1];
+    const most = points.reduce((best, p) => (Math.abs(p[0] - (ax + (bx - ax) * ((p[1] - ay) / (by - ay || 1)))) > Math.abs(best[0] - (ax + (bx - ax) * ((best[1] - ay) / (by - ay || 1)))) ? p : best));
+    const side = Math.sign(most[0] - (ax + (bx - ax) * ((most[1] - ay) / (by - ay || 1)))) || 1;
+    const tilt = (bx - ax) / (by - ay || 1); // a slanted line slants the faces too
+    e.lean = THREE.MathUtils.clamp(side * Math.max(0, e.bend - 0.02) * 2.4 + tilt * 0.35, -0.45, 0.45);
     e.autoSplit = true;
     game.audio?.press();
   };
@@ -601,13 +609,16 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       if (onPlate) {
         const spread = 0.265 * Math.cos(angle);
         const shift = e.offset * (1 - e.split);
-        const ratio = e.offset / LIE;
+        // off-center or crooked: one half bigger than the other, with slanted faces
+        const uneven = THREE.MathUtils.clamp(e.offset + (e.lean ?? 0) * LIE * 0.5, -0.13, 0.13);
+        const ratio = uneven / LIE;
         g.scale.z *= 1 - 0.095 * Math.sin(Math.PI * e.cut);
         for (const [half, sign] of [[cuts.current[e.i], 1], [others.current[e.i], -1]]) {
           half.scale.z *= 1 + sign * ratio;
           half.scale.x *= 1 - 0.42 * ratio ** 2 + sign * ratio * 0.56 * e.split;
           half.position.x = shift - sign * spread;
-          half.position.y = -sign * e.offset * Math.sin(e.split * Math.PI);
+          half.position.y = -sign * uneven * Math.sin(e.split * Math.PI);
+          half.rotation.z = (e.lean ?? 0) * 0.5 * e.split;
           half.position.z = 0;
         }
         v.q.setFromEuler(v.e.set(-1.55 + (0.7 - 0.4 * game.above) * e.split, 0, 0));

@@ -70,8 +70,9 @@ export function Yolk({ game, side, still }) {
     dome.current.rotation.x = -pitch;
     dome.current.position.y = loose ? 0.248 : 0.3;
     const wobble = still || firm ? 0 : Math.sin(t * 17) * Math.exp(-t * 4) * 0.024;
-    dome.current.scale.set(0.14 - Math.abs(e.offset) * 0.26, 0.18, (firm ? 0.029 : flows ? 0.09 - 0.047 * pour : 0.085) + wobble);
-    dome.current.scale.x *= 1 - side * e.offset * 2.2;
+    const uneven = e.offset + (e.lean ?? 0) * 0.12; // the bigger half shows more yolk
+    dome.current.scale.set(0.14 - Math.abs(uneven) * 0.26, 0.18, (firm ? 0.029 : flows ? 0.09 - 0.047 * pour : 0.085) + wobble);
+    dome.current.scale.x *= 1 - side * uneven * 2.2;
     if (kind === 'green') dome.current.scale.multiplyScalar(0.79);
     trail.current.visible = flows && pour > 0;
     pool.current.visible = flows && puddle > 0;
