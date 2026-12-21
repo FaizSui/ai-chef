@@ -7,10 +7,11 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Kept the boil gentle: how many times did the pot spit? */
 /** Kept the boil gentle. Gold means it never got wild: turning down before it boils over, since bubbles lag behind the knob. */
-export function flameMedal({ spills, helped, wild = 0 }) {
-  const calm = wild < 0.25; // seconds of wild bubbles after it first boiled
+export function flameMedal({ spills, helped, wild = 0, slips = 0 }) {
+  // seconds of wild bubbles after it first boiled, and times it slipped out of gentle
+  const calm = wild < 0.25 && slips === 0;
   const grade = helped ? 'silver' : spills === 0 && calm ? 'gold' : spills <= 3 ? 'silver' : 'bronze';
-  return { grade, note: helped ? 'With help' : spills ? plural(spills, 'spill') : calm ? 'Never wild' : 'Got wild, no spills' };
+  return { grade, note: helped ? 'With help' : spills ? plural(spills, 'spill') : calm ? 'Steady and gentle' : slips ? 'Slipped out of gentle' : 'Got wild, no spills' };
 }
 
 // The bar and the medal must agree even when the displayed degrees round up.

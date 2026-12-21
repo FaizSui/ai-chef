@@ -13,7 +13,7 @@ import { COUNT, GOALS, ORDER, STEPS, judgeFor, story } from './guide.js';
 import { allGold, flameMedal, MEDALS, sliceMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
 import { Board, BoilLab } from './Board.jsx';
-import { Magnifier, MagnifierView } from './Magnifier.jsx';
+import { Cutaway, LOOKING } from './Cutaway.jsx';
 import { BoilGauge, Director, HalfLabels, LevelGauge, Pointers } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
@@ -113,7 +113,7 @@ export default function PotSpike() {
   const gauge = useRef(null);
   const levelGauge = useRef(null);
   const halves = useRef(null);
-  const lens = useRef(null);
+  const cutaway = useRef(null);
 
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
@@ -133,7 +133,8 @@ export default function PotSpike() {
   const misses = useRef({}); // how many times in a row each order came out too soon or too long
   const named = useRef(false); // carryover cooking gets its name once
   const [say, setSay] = useState('');
-  const [lab, setLab] = useState('cook'); // boiling: cook, then guess, test, found and done
+  const [warm, setWarm] = useState(false);
+  const [lab, setLab] = useState('heat'); // boiling: heat, boiling, high, same, name, gentle, done (see BoilLab)
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
   const [graph, setGraph] = useState(false);
   const [above, setAbove] = useState(params.get('above') === '1');
@@ -201,21 +202,38 @@ export default function PotSpike() {
   game.step = step.id;
   game.target = GOALS[goal];
   game.lab = lab;
-  const learning = step.id === 'boil' && ['guess', 'test', 'found', 'done'].includes(lab);
+  game.warm = warm;
+  const learning = step.id === 'boil' && LOOKING.includes(lab);
+
+  // The science is done with the flame on High. Bringing it back to a gentle boil
+  // is the cooking part, and the part that earns the medal.
+  const goLab = (id) => {
+    game.highSince = null;
+    if (id !== 'gentle') return setLab(id);
+    game.pot = { ...freshBoil(), soak: game.pot.soak, boiled: true, fromHigh: true };
+    // words out, camera back, new words in
+    setLeaving(true);
+    setTimeout(() => {
+      setLeaving(false);
+      setMoving(true);
+      game.moving = true;
+      setLab(id);
+    }, 240);
+  };
 
   // Finishing a step: a beat to enjoy it, then the camera moves on.
   useEffect(() => {
     if (!done || STILL) return undefined;
     game.audio.camera();
     if (step.id === 'pour') award('pour', game.pourResult);
-    if (step.id === 'boil' && game.replay) award('flame', flameMedal(game.pot));
+    if (step.id === 'boil') award('flame', flameMedal(game.pot));
     const timer = setTimeout(
       () => {
         let next = STEPS[index + 1];
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { pour: 1050, lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: game.replay ? 900 : 0 }[step.id] ?? 600
+      { pour: 1050, lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: 900 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,17 +246,19 @@ export default function PotSpike() {
     game.rate = game.moving || done ? 0 : (step.rate?.(game, goal) ?? 0);
     if (step.id === 'lift' && done) game.rate = 0;
     if (step.id === 'boil' && !game.moving) {
-      // a gentle boil is the start of the experiment
-      if (lab === 'cook' && !game.replay && game.pot.hold >= 1) {
-        award('flame', flameMedal(game.pot));
-        game.autoBoil = false;
-        setHeat(0.45);
-        setLab('guess');
+      if (lab === 'heat') {
+        if (!warm && game.waterF > 135) setWarm(true);
+        // a moment to see the first bubbles, then talk about them
+        if (game.waterF >= 211.5) game.boilingSince ??= performance.now();
+        if (game.boilingSince && performance.now() - game.boilingSince > 2200) {
+          setHeat(0.6);
+          setLab('boiling');
+        }
       }
       // long enough on High to see the number stay where it is
-      if (lab === 'test') {
+      if (lab === 'high') {
         game.highSince = game.heat >= 0.8 ? (game.highSince ?? performance.now()) : null;
-        if (game.highSince && performance.now() - game.highSince > 4200) setLab('found');
+        if (game.highSince && performance.now() - game.highSince > 3200) setLab('same');
       }
     }
     if (!done && !game.moving && step.done?.(game)) setDone(true);
@@ -304,6 +324,7 @@ export default function PotSpike() {
     game.audio.press();
     travel('boil', () => {
       game.replay = true;
+      setLab('gentle'); // they've done the science part
       setResult(null);
       setWon(({ pour }) => ({ pour }));
       game.reset();
@@ -375,7 +396,7 @@ export default function PotSpike() {
             <Probe game={game} label={probe} />
             <Director
               game={game}
-              shot={step.shot}
+              shot={learning ? step.close : step.shot}
               cut={CAPTURE > 0}
               onReady={() => setReady(true)}
               onMove={(on) => {
@@ -386,8 +407,8 @@ export default function PotSpike() {
             <BoilGauge game={game} el={gauge} />
             <HalfLabels game={game} el={halves} />
             <LevelGauge game={game} el={levelGauge} />
-            <MagnifierView game={game} el={lens} />
-            <Pointers game={game} kind={done || lab === 'guess' || lab === 'found' ? null : step.arrow} svg={arrow} />
+            <Cutaway game={game} el={cutaway} />
+            <Pointers game={game} kind={done || (learning && lab !== 'heat' && lab !== 'high') ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : params.has('fps') && <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
           <Post quality={quality} />
@@ -467,9 +488,9 @@ export default function PotSpike() {
       )}
 
       {playing && (
-        <Board goal={goal} index={index} name={step.id + (learning ? lab : '')}>
+        <Board goal={goal} index={index} name={step.id + (learning ? lab + warm : '')}>
           {learning ? (
-            <BoilLab game={game} phase={lab} go={setLab} next={() => setLab('done')} />
+            <BoilLab game={game} phase={lab} go={goLab} />
           ) : (
             <>
               <h2>{done && step.cheer ? (typeof step.cheer === 'function' ? step.cheer(game) : step.cheer) : say}</h2>
@@ -483,7 +504,7 @@ export default function PotSpike() {
           )}
         </Board>
       )}
-      <Magnifier el={lens} />
+      <canvas className="cutaway" ref={cutaway} role="img" aria-label="The pot, cut open. Water molecules move faster as the water warms. Once it boils, some break free and fly out as gas." />
 
       {step.id === 'result' && result && (
         <Board goal={goal} index={0} name="result">

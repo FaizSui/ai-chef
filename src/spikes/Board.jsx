@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { COUNT, GOALS } from './guide.js';
 import './board.css';
 
@@ -26,60 +25,48 @@ export function Board({ goal, index, children, name }) {
   );
 }
 
-const LOW = 150;
-const HIGH = 300;
-const along = (f) => `${((f - LOW) / (HIGH - LOW)) * 100}%`;
-
-/** A strip of thermometer: where the water is, and where the player thinks it will go. */
-function Strip({ guess, onGuess }) {
-  return (
-    <div className="strip" style={{ '--now': along(212), '--guess': along(guess) }}>
-      <p className="strip-now">Water 212°F</p>
-      <div>
-        <i />
-        {onGuess && (
-          <input type="range" min={LOW} max={HIGH} step="1" value={guess} onChange={(e) => onGuess(+e.target.value)} aria-label="Your guess for the water temperature on High" aria-valuetext={`${guess} degrees`} />
-        )}
-      </div>
-      <p className="strip-guess">Your guess {guess}°F</p>
-    </div>
-  );
-}
-
 /**
- * The lab part of boiling. The player has a gentle boil going. They commit to a
- * guess, turn the flame up themselves, and see the number stay put while the
- * magnifier shows where the heat went.
+ * The lab part of boiling, one small thing at a time. The student either does one
+ * action or reads one or two short sentences about what they are looking at.
  */
-export function BoilLab({ game, phase, go, next }) {
-  const [guess, setGuess] = useState(game.boilGuess ?? 212);
-  if (phase === 'guess') {
+export function BoilLab({ game, phase, go }) {
+  const press = (then) => () => {
+    game.audio.press();
+    then();
+  };
+  const read = (title, line, next) => (
+    <>
+      <h2>{title}</h2>
+      <p>{line}</p>
+      <button type="button" className="sim-action" onClick={press(next)}>Next</button>
+    </>
+  );
+  if (phase === 'heat') {
+    const warm = game.warm;
     return (
       <>
-        <h2>How hot will the water get on High?</h2>
-        <p>The water is boiling at 212°F. Slide the marker to your guess.</p>
-        <Strip guess={guess} onGuess={setGuess} />
-        <button type="button" className="sim-action" onClick={() => { game.audio.press(); game.boilGuess = guess; go('test'); }}>Lock in my guess</button>
+        <h2>{warm ? 'The molecules are speeding up!' : 'Turn the knob to heat the water.'}</h2>
+        <p>{warm ? 'Hotter water means faster molecules.' : 'The pot is cut open so you can see the water molecules.'}</p>
+        {!warm && <button type="button" className="sim-action" data-assist="true" onClick={press(() => game.setHeat(1))}>Heat it for me</button>}
       </>
     );
   }
-  if (phase === 'test') {
+  if (phase === 'boiling') return read('It’s boiling!', 'Some molecules break free and fly out of the pot. They’re a gas now.', () => go('high'));
+  if (phase === 'high') {
     return (
       <>
-        <h2>Turn the knob to High.</h2>
-        <p>Watch the temperature and the molecules.</p>
-        <div className="board-wide"><Strip guess={guess} /></div>
-        <button type="button" className="sim-action" data-assist="true" onClick={() => { game.audio.press(); game.setHeat(1); }}>Turn it up for me</button>
+        <h2>Now turn the knob to High.</h2>
+        <p>Does the water get hotter?</p>
+        <button type="button" className="sim-action" data-assist="true" onClick={press(() => game.setHeat(1))}>Turn it up for me</button>
       </>
     );
   }
+  if (phase === 'same') return read('Still 212°F!', 'A bigger flame makes gas faster. It can’t make boiling water any hotter.', () => go('name'));
   return (
     <>
-      <h2>It stayed at 212°F.</h2>
-      <Strip guess={guess} />
-      <p>The extra heat pulls more water molecules out of the liquid. They become the gas in the bubbles.</p>
-      <p className="board-idea"><b>Phase change</b> When matter switches between solid, liquid and gas.</p>
-      <button type="button" className="sim-action" onClick={() => { game.audio.press(); next(); }}>Next step</button>
+      <h2>You made a phase change.</h2>
+      <p>That’s when something switches between solid, liquid and gas. Yours went from liquid to gas.</p>
+      <button type="button" className="sim-action" onClick={press(() => go('gentle'))}>Next</button>
     </>
   );
 }

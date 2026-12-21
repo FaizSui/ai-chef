@@ -111,7 +111,7 @@ export function BoilGauge({ game, el }) {
   useFrame(({ camera, size }) => {
     const box = el.current;
     if (!box) return;
-    const on = game.step === 'boil' && !game.moving && game.lab === 'cook';
+    const on = game.step === 'boil' && !game.moving && game.lab === 'gentle';
     box.classList.toggle('is-shown', on);
     if (!on) return;
     v.set(0, POT_Y + 0.5, 1.15).project(camera);

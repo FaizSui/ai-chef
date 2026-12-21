@@ -105,3 +105,25 @@ test('flame gold takes turning down before it boils; waiting to see wild bubbles
   for (const delay of [0.2, 0.5]) assert.notEqual(medal(person(delay, 1)), 'gold', `reacting ${delay}s late`);
   assert.equal(medal((g) => steady(g)), 'gold');
 });
+
+test('coming down from High: nothing counts until it is gentle, then every slip does', async () => {
+  const { flameMedal } = await import('../src/spikes/medals.js');
+  const down = (think) => {
+    const g = { step: 'boil', moving: false, lab: 'gentle', waterF: 212, boil: { current: 1.05 }, pot: { ...freshBoil(), soak: 1.3, boiled: true, fromHigh: true }, spill() {} };
+    let t = 0;
+    for (; g.pot.hold < 1 && t < 30; t += 1 / 60) stepBoil(g, think(t), 1 / 60);
+    return { ...g.pot, t, medal: flameMedal(g.pot).grade };
+  };
+  const steadyHand = down((t) => (t < 1 ? 1 : 0.42));
+  assert.equal(steadyHand.medal, 'gold');
+  assert.equal(steadyHand.spills, 0);
+  const tooFar = down((t) => (t < 1.4 ? 0.1 : 0.45));
+  assert.ok(tooFar.slips > 0 && tooFar.hold >= 1, JSON.stringify(tooFar));
+  assert.equal(tooFar.medal, 'silver');
+});
+
+test('the science part is never graded', () => {
+  const g = { step: 'boil', moving: false, lab: 'high', waterF: 212, boil: { current: 1 }, pot: { ...freshBoil(), boiled: true }, spill() {} };
+  for (let t = 0; t < 8; t += 1 / 60) stepBoil(g, 1, 1 / 60);
+  assert.deepEqual([g.pot.spills, g.pot.wild, g.pot.hold], [0, 0, 0]);
+});

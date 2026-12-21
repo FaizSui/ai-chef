@@ -89,13 +89,15 @@ export const STEPS = [
     say: (g) =>
       ({
         heating: g.heat >= 0.06 && tooLow(g) ? 'Too low to boil. Turn it up.' : g.waterF > 185 && g.heat > 0.7 ? 'Almost boiling. Turn it down now, before it gets wild.' : 'Bring the water to a gentle boil.',
-        wild: 'Too wild! Turn the knob down.',
+        wild: g.pot.fromHigh && !g.pot.settled ? 'Turn it down to a gentle boil.' : 'Too wild! Turn the knob down.',
         calm: 'Too calm. Turn the knob up a little.',
         gentle: 'Gentle bubbles. Hold it there!',
       })[mood(g)],
     button: 'Boil it for me', press: (g) => { g.autoBoil = true; g.pot.helped = true; },
-    why: 'The molecules speed up as the water warms.',
-    shot: { yaw: -0.14, lift: 0.5, r: 7, up: 0.075, at: [0.05, 1.3, 0.35] }, big: 'water', arrow: 'knob', done: (g) => g.pot.hold >= 1 && (g.replay || g.lab === 'done'),
+    why: 'A wild boil can bang the egg around and crack it.',
+    shot: { yaw: -0.14, lift: 0.5, r: 7, up: 0.075, at: [0.05, 1.3, 0.35] }, big: 'water', arrow: 'knob', done: (g) => g.lab === 'gentle' && g.pot.hold >= 1,
+    // straight on and close, for looking into the cut-open pot
+    close: { yaw: 0, lift: 0.1, r: 4.7, at: [0, 1.28, 0], up: 0.03, tall: { r: 6.4, at: [0, 1.0, 0], up: 0.03 } },
   },
   {
     id: 'egg', cheer: (g) => focus(g)?.rough ? 'Splash! Hold longer for a softer landing.' : 'Gently in!', title: 'Lower in an egg', say: (g) => {

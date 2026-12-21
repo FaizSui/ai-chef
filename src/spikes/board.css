@@ -129,114 +129,6 @@
   font-size: 1.0625rem;
 }
 
-.board .board-idea {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #12555c;
-  color: #fff8e7;
-}
-
-.board-idea b {
-  display: block;
-  margin-bottom: 2px;
-  font-family: var(--loud);
-  font-size: 1.375rem;
-  font-weight: 400;
-  color: var(--yolk);
-}
-
-/* the strip of thermometer */
-.strip {
-  margin: 16px 4px 0;
-}
-
-.sim-page .strip p {
-  position: relative;
-  width: max-content;
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
-
-.strip .strip-now {
-  left: var(--now);
-  color: #b23b22;
-  transform: translateX(-50%);
-}
-
-.strip .strip-guess {
-  left: clamp(3.4rem, var(--guess), calc(100% - 3.6rem));
-  color: #12555c;
-  transform: translateX(-50%);
-}
-
-.strip div {
-  position: relative;
-  height: 34px;
-}
-
-.strip i {
-  position: absolute;
-  inset: 11px 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #d8462f var(--now), #e6d7b4 var(--now));
-}
-
-.strip i::before,
-.strip i::after {
-  content: '';
-  position: absolute;
-  width: 4px;
-  border-radius: 2px;
-  transform: translateX(-50%);
-}
-
-.strip i::before {
-  top: -6px;
-  bottom: -2px;
-  left: var(--now);
-  background: #b23b22;
-}
-
-.strip i::after {
-  top: -2px;
-  bottom: -8px;
-  left: var(--guess);
-  background: #12555c;
-}
-
-.strip input {
-  position: absolute;
-  inset: 0;
-  width: calc(100% + 28px);
-  height: 34px;
-  margin: 0 -14px;
-  background: none;
-  cursor: grab;
-  appearance: none;
-}
-
-.strip input::-webkit-slider-thumb {
-  width: 28px;
-  height: 28px;
-  border: 4px solid #fff8e7;
-  border-radius: 50%;
-  background: #12555c;
-  box-shadow: 0 2px 6px rgba(0, 24, 30, 0.45);
-  appearance: none;
-}
-
-.strip input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  border: 4px solid #fff8e7;
-  border-radius: 50%;
-  background: #12555c;
-}
-
 /* the result, on the same ticket */
 .board .sim-hint {
   color: #b23b22;
@@ -265,72 +157,24 @@
   color: var(--ink);
 }
 
-/* the magnifying glass */
-.lens {
+/* the water inside the cut-open pot */
+.cutaway {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.4s ease;
 }
 
-.lens.is-shown {
+.cutaway.is-shown {
   opacity: 1;
 }
 
-.lens > svg {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: #fff8e7;
-  stroke-width: 2.5;
-}
-
-.lens-glass {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
-.lens-glass canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  box-shadow: 0 0 0 7px #cfdcdc, 0 0 0 9px #7f9294, 0 16px 26px 6px rgba(0, 24, 30, 0.4);
-}
-
-/* the handle, red like the spoon and the knife */
-.lens-glass i {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 22px;
-  height: 92%;
-  border-radius: 6px 6px 12px 12px;
-  background: linear-gradient(90deg, #a81710, #e2392c 35%, #c4221a);
-  transform-origin: 50% 0;
-  transform: translateX(-50%) rotate(-42deg);
-}
-
-.lens-glass p {
-  position: absolute;
-  bottom: calc(100% + 16px);
-  left: 50%;
-  width: max-content;
-  margin: 0;
-  color: #fff8e7;
-  font-size: 1.0625rem;
-  font-weight: 750;
-  transform: translateX(-50%);
-}
-
 /* make room for the board */
-.sim-page:is(.is-leaving, .is-moving) :is(.board, .lens) {
+.sim-page:is(.is-leaving, .is-moving) :is(.board, .cutaway) {
   opacity: 0;
   pointer-events: none;
 }
@@ -408,37 +252,11 @@
     font-size: 1.125rem;
   }
 
-  .board .board-idea {
-    margin-top: 9px;
-    padding: 8px 12px;
-  }
-
-  .strip {
-    margin-top: 8px;
-  }
-
-  /* the knob has to stay in reach while it's being turned */
-  .board-wide {
-    display: none;
-  }
-
-  /* beside the magnifying glass, not under it */
+  /* beside the gas, not under it */
   .sim-page.at-boil .sim-big {
-    top: 78px;
+    top: 72px;
     right: auto;
     left: 16px;
     font-size: 3.25rem;
-  }
-
-  .lens-glass p {
-    display: none;
-  }
-
-  .lens-glass canvas {
-    box-shadow: 0 0 0 5px #cfdcdc, 0 0 0 7px #7f9294, 0 10px 18px 4px rgba(0, 24, 30, 0.4);
-  }
-
-  .lens-glass i {
-    display: none;
   }
 }

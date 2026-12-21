@@ -87,3 +87,6 @@ Same rule: borrow how it plays, never the art, characters, names or layouts.
 | [Egg Meister](https://play.date/games/egg-meister/) (Playdate) | An egg timer that asks for the egg's weight, its temperature and your altitude, and gives you a mini-game while you wait. |
 
 What to take: boiling is something you *do*, peeling is its own mini-game, every step can go well or badly, and each step gets its own grade.
+
+## Teaching layout
+- [PhET States of Matter: Basics](https://phet.colorado.edu/en/simulations/states-of-matter-basics) (University of Colorado Boulder): one cut-open container, molecules inside, a thermometer on top and the heat control right below. The boiling step follows this layout with our own art and code.
