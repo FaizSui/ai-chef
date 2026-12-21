@@ -49,7 +49,11 @@ export function Yolk({ game, side, still }) {
     root.current.visible = visible && game.look < 0.5;
     if (!visible) time.current = 0;
     if (!root.current.visible) return;
-    const kind = e.result;
+    // the right half turns over to show the egg that stopped cooking
+    const flipped = side > 0 && e.flip > 0.5 && e.before;
+    const kind = flipped ? e.before.kind : e.result;
+    root.current.scale.x = side > 0 ? Math.max(0.03, Math.abs(Math.cos(Math.PI * (e.flip || 0)))) : 1;
+    if (last.current !== kind) time.current = 0;
     const loose = kind === 'runny-white';
     const flows = loose || kind === 'jammy';
     const firm = kind === 'hard' || kind === 'green';
@@ -70,7 +74,7 @@ export function Yolk({ game, side, still }) {
     dome.current.rotation.x = -pitch;
     dome.current.position.y = loose ? 0.248 : 0.3;
     const wobble = still || firm ? 0 : Math.sin(t * 17) * Math.exp(-t * 4) * 0.024;
-    const uneven = e.offset + (e.lean ?? 0) * 0.12; // the bigger half shows more yolk
+    const uneven = flipped ? 0 : e.offset + (e.lean ?? 0) * 0.12; // the bigger half shows more yolk
     dome.current.scale.set(0.14 - Math.abs(uneven) * 0.26, 0.18, (firm ? 0.029 : flows ? 0.09 - 0.047 * pour : 0.085) + wobble);
     dome.current.scale.x *= 1 - side * uneven * 2.2;
     if (kind === 'green') dome.current.scale.multiplyScalar(0.79);

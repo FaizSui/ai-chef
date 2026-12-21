@@ -1,6 +1,7 @@
 // The guided cook: nine steps, each with an exact instruction, the one thing
 // that finishes it, the camera shot it's filmed from, and how fast egg time runs.
 
+import { YOLK_SET_F, YOLK_THICK_F } from '../data/eggheat.js';
 import { mood, tooLow } from './boil.js';
 
 const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
@@ -8,9 +9,13 @@ const RANK = ['runny-white', 'jammy', 'fudgy', 'hard', 'green'];
 // keeps moving inward for a while after the egg leaves the pot. Checked against the model.
 export const GOALS = {
   jammy: { name: 'Soft', want: 'runny yolk', yolk: '#f08a00', shine: true, band: [113.2, 114.8], near: [108, 117], speed: 0.42 },
-  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [126.4, 128], near: [122, 132], speed: 0.5 },
-  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [161.2, 162.45], near: [155, 169], speed: 0.78 },
+  fudgy: { name: 'Medium', want: 'thick yolk', yolk: '#f2a52a', shine: false, band: [125, 129], near: [122, 132], speed: 0.5, needs: YOLK_THICK_F, becomes: 'Thick' },
+  hard: { name: 'Hard', want: 'firm yolk', yolk: '#f3cf78', shine: false, band: [139, 143], near: [135, 148], speed: 0.7, needs: YOLK_SET_F, becomes: 'Firm' },
 };
+export const ORDER = ['jammy', 'fudgy', 'hard'];
+// Orders with `needs` hide the gold zone. The bar only marks how hot that yolk has
+// to get, so the player has to work out how much warming happens after the pot.
+// Their gold bands are wider than soft's, because nothing on screen shows them.
 // The timing bar: `band` earns gold, `near` earns silver. Both are inside the
 // range that gives the right yolk, counting the warming that goes on in the ice. Only judge() scores the egg itself.
 export function liftRate(mid, { band: [low], speed }) {
@@ -30,6 +35,30 @@ const RETRY = Object.fromEntries(
 export function judgeFor(goal, result) {
   const off = RANK.indexOf(result) - RANK.indexOf(goal);
   return { right: off === 0, title: off === 0 ? 'Perfect!' : off < 0 ? 'Too soon' : 'Too long', why: WHY[result], retry: off ? RETRY[goal] : '' };
+}
+
+/**
+ * What the result card says when the gold zone was hidden. `stopped` is the yolk
+ * this egg would have if it had stopped cooking when it left the pot. Hints come
+ * one at a time, by how many times in a row the player missed the same way.
+ */
+export function story({ goal, result, stopped, liftF, peak, misses = 0, named = true }) {
+  const g = GOALS[goal];
+  const off = RANK.indexOf(result) - RANK.indexOf(goal);
+  const compare = stopped !== result;
+  const rise = Math.round(peak) - Math.round(liftF);
+  const say = compare
+    ? `The middle warmed ${rise}°F more after you took the egg out.${named ? '' : ' Cooks call this carryover cooking.'}`
+    : off === 0 ? 'The yolk was already firm when you took the egg out. You could have taken it out sooner.' : WHY[result];
+  const about = `For ${g.name.toLowerCase()}, take it out at about ${Math.round((g.band[0] + g.band[1]) / 2)}°F.`;
+  const late = [
+    compare ? 'Look at both halves. What changed after you took the egg out?' : 'The middle was already too hot when you took it out.',
+    'The middle keeps warming after the egg comes out, so take it out sooner.',
+    about,
+  ];
+  const soon = ['Leave it in a little longer next time.', `A ${g.want} has to reach ${g.needs}°F by the end.`, about];
+  const ladder = off > 0 ? late : soon;
+  return { compare, say, hint: off === 0 ? '' : ladder[Math.min(Math.max(misses, 1), 3) - 1] };
 }
 
 const focus = (g) => g.eggs[g.focus];
@@ -56,10 +85,10 @@ export const STEPS = [
   },
   {
     id: 'boil', title: 'Bring the water to a gentle boil',
-    cheer: (g) => (g.pot.spills || g.pot.wild >= 0.25 ? 'Got it under control!' : 'Never got wild!'),
+    cheer: (g) => (g.pot.spills || g.pot.wild >= 0.25 ? 'Got it under control!' : 'You kept it gentle!'),
     say: (g) =>
       ({
-        heating: g.heat >= 0.06 && tooLow(g) ? 'Too low to boil. Turn it up.' : g.waterF > 185 && g.heat > 0.7 ? 'Almost boiling. Bubbles lag, so turn down early!' : 'Bring the water to a gentle boil.',
+        heating: g.heat >= 0.06 && tooLow(g) ? 'Too low to boil. Turn it up.' : g.waterF > 185 && g.heat > 0.7 ? 'Almost boiling. Turn it down now, before it gets wild.' : 'Bring the water to a gentle boil.',
         wild: 'Too wild! Turn the knob down.',
         calm: 'Too calm. Turn the knob up a little.',
         gentle: 'Gentle bubbles. Hold it there!',
@@ -85,13 +114,13 @@ export const STEPS = [
     id: 'watch', title: 'Heat the egg', arrow: 'tap',
     say: (g) => g.waterF < 210 ? COLD : g.autoHeat ? 'Watch the white heat up first.' : g.heatPointer !== null ? 'Let go to pause time.' : 'Hold the egg until the white sets.',
     button: 'Heat for me', press: (g) => { g.autoHeat = true; },
-    cheer: 'Firm white, cooler middle!',
+    cheer: 'The white is firm. The middle is still cooler.',
     why: 'Heat moves in from the shell. The middle warms up last.',
     shot: { yaw: 0.06, lift: 0.17, r: 5.7, at: [0, 1.25, 0], side: -0.04, tall: { r: 5.8, up: 0.07, at: [0, 1.15, 0] } }, big: 'clock', rate: (g) => g.waterF >= 210 && (g.autoHeat || g.heatPointer !== null) ? 1.8 : 0, done: (g) => focus(g)?.white >= 160,
   },
   {
-    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : 'Tap the egg when the marker hits gold.'), button: 'Take it out', press: (g) => g.lift(),
-    why: 'Heat keeps moving toward the middle after you lift.',
+    id: 'lift', title: 'Take it out', say: (g, goal) => (g.waterF < 210 ? COLD : GOALS[goal].needs ? `Take it out for a ${GOALS[goal].want}.` : 'Tap the egg when the marker hits gold.'), button: 'Take it out', press: (g) => g.lift(),
+    why: (g) => (g.target.needs ? `A ${g.target.want} has to reach ${g.target.needs}°F in the middle.` : 'The number is how hot the middle of the egg is.'),
     shot: { yaw: -0.08, lift: 0.22, r: 6.1, at: [0.1, 1.3, 0], side: -0.04, tall: { r: 6.2, at: [0, 1.15, 0], up: 0.11 } }, big: 'clock',
     rate: (g, goal) => g.waterF < 210 ? 0 : liftRate(focus(g)?.egg.T[0] ?? 0, GOALS[goal]), done: (g) => ['toBowl', 'cooling', 'ready'].includes(focus(g)?.state),
   },
@@ -101,12 +130,8 @@ export const STEPS = [
     say: (g) => (focus(g)?.ice?.progress >= 1 ? 'Now tap the egg when the marker hits gold.' : 'Stir one and a half turns.'),
     button: (g) => (focus(g)?.ice?.progress >= 1 ? 'Take it out' : 'Stir for me'),
     press: (g) => (focus(g)?.ice?.progress >= 1 ? g.iceOut() : g.stir()),
-    cheer: (g) => {
-      const e = focus(g);
-      const rise = Math.round(e.egg.max[0]) - Math.round(e.liftF);
-      return rise > 0 ? `The middle warmed by ${rise}°F!` : 'The middle barely changed.';
-    },
-    why: (g) => (focus(g)?.ice?.progress >= 1 ? 'Heat inside still warms the middle. Gold is when it stops.' : 'Start on the egg. Either direction works.'),
+    cheer: 'Cool enough to peel!',
+    why: (g) => (focus(g)?.ice?.progress >= 1 ? 'Gold is when the middle stops warming.' : 'Start on the egg. Either direction works.'),
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
   },
   {
@@ -125,7 +150,7 @@ export const STEPS = [
     id: 'open', title: 'Slice it in half',
     say: (g) => (performance.now() - (g.shortLine ?? -9e9) < 1500 ? 'All the way down the egg!' : 'Draw a straight line down the egg.'),
     button: 'Slice for me', press: (g) => g.open(),
-    why: 'The knife cuts along your line. The straighter, the better.',
+    why: 'The knife follows your line, so keep it straight.',
     shot: { yaw: 0.02, lift: 1.15, r: 2.8, at: [2.5, 0.32, 3.2], tall: { r: 3.2, up: 0.07 } }, arrow: 'split', done: (g) => focus(g)?.state === 'open',
   },
   { id: 'result', big: 'result', shot: { yaw: 0.02, lift: 0.92, r: 2.9, at: [2.5, 0.36, 3.12], side: 0.12, tall: { r: 3.3, up: 0.17 } } },

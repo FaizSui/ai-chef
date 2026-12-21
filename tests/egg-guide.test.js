@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEgg, heat, judge, ringCount, YOLK_FRACTION, BOIL_F, ICE_F, ICE_SECONDS, LAB_SPEED } from '../src/data/eggheat.js';
-import { STEPS, GOALS, judgeFor } from '../src/spikes/guide.js';
+import { STEPS, GOALS, judgeFor, story } from '../src/spikes/guide.js';
 import { bathe } from '../src/spikes/icebath.js';
 
 const watch = STEPS.find((s) => s.id === 'watch');
@@ -55,7 +55,9 @@ test('the gold window is tiny but fair, and a little late still gives the right 
     }
     if (process.env.SHOW) console.log(goal, 'appears after', warning.toFixed(1), 's, gold for', gold.toFixed(2), 's');
     assert.ok(warning > 2, `${goal}: only ${warning}s to get ready`);
-    assert.ok(gold > 0.24 && gold < 0.36, `${goal}: ${gold}s`);
+    // orders that hide the gold zone get a wider one
+    const [least, most] = GOALS[goal].needs ? [0.55, 0.95] : [0.24, 0.36];
+    assert.ok(gold > least && gold < most, `${goal}: ${gold}s`);
     // half a second past gold
     for (let i = 0; i < 30; i++) heat(egg, (lift.rate(game, goal) * LAB_SPEED) / 60, BOIL_F);
     bathe(egg);
@@ -69,6 +71,46 @@ test('a late soft egg and an early hard egg get different retry advice', () => {
   assert.equal(late.title, 'Too long');
   assert.equal(early.title, 'Too soon');
   assert.match(late.retry, /113 to 115°F/);
-  assert.match(early.retry, /161 to 163°F/);
+  assert.match(early.retry, /139 to 143°F/);
   assert.equal(judgeFor('hard', 'hard').retry, '');
+});
+
+// What an egg becomes, and what it would be if it stopped cooking on leaving the pot.
+function outcome(target) {
+  const egg = createEgg('large');
+  while (egg.T[0] < target) heat(egg, 0.1, BOIL_F);
+  const stopped = judge(egg);
+  const liftF = egg.T[0];
+  bathe(egg);
+  return { stopped, result: judge(egg), liftF, peak: egg.max[0] };
+}
+
+test('waiting for 149°F on a medium egg gives a hard one, next to the medium it would have been', () => {
+  const o = outcome(GOALS.fudgy.needs);
+  assert.equal(o.stopped, 'fudgy');
+  assert.equal(o.result, 'hard');
+  const first = story({ goal: 'fudgy', ...o, misses: 1, named: false });
+  assert.ok(first.compare);
+  assert.match(first.say, /warmed 19°F more.*carryover cooking/);
+  assert.match(first.hint, /both halves/);
+  assert.doesNotMatch(story({ goal: 'fudgy', ...o, misses: 2 }).say, /carryover/);
+  assert.match(story({ goal: 'fudgy', ...o, misses: 2 }).hint, /sooner/);
+  assert.match(story({ goal: 'fudgy', ...o, misses: 9 }).hint, /about 127°F/);
+});
+
+test('using what medium taught earns gold on hard, and waiting for 158°F still gives a firm yolk', () => {
+  const early = outcome(141);
+  assert.equal(early.result, 'hard');
+  assert.ok(141 >= GOALS.hard.band[0] && 141 <= GOALS.hard.band[1]);
+  assert.ok(story({ goal: 'hard', ...early }).compare);
+  const late = outcome(159);
+  assert.equal(late.result, 'hard');
+  const told = story({ goal: 'hard', ...late });
+  assert.ok(!told.compare && !told.hint);
+  assert.match(told.say, /already firm/);
+});
+
+test('a soft egg has nothing to compare, which is why it teaches the controls', () => {
+  const o = outcome(114);
+  assert.equal(o.stopped, o.result);
 });

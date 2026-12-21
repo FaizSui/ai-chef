@@ -102,6 +102,9 @@ function makeSectionMaterial() {
   return m;
 }
 
+/** The egg as it is right now, for showing what it would be if cooking stopped here. */
+const snapshot = (egg) => ({ kind: judge(egg), T: Float64Array.from(egg.T), max: Float64Array.from(egg.max), hot: egg.hot });
+
 /** Fill in a timing bar: `from` is the left end, `span` how much it covers. */
 function aim(tag, { band, near }, at, from, span) {
   const part = (f) => `${Math.max(0, Math.min(100, ((f - from) / span) * 100)).toFixed(2)}%`;
@@ -153,6 +156,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     []
   );
   const faces = useMemo(() => Array.from({ length: EGG_COUNT }, makeSectionMaterial), []);
+  const whatIf = useMemo(makeSectionMaterial, []); // the cut face of the egg that stopped cooking
   const v = useMemo(() => ({ ray: new THREE.Raycaster(), p: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), e: new THREE.Euler() }), []);
   const callback = useRef(onEgg);
   const counted = useRef(start.eggs || 0);
@@ -167,9 +171,10 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const chilling = inPot && ['ice', ...PLATED].includes(game.step);
       const plated = chilling && PLATED.includes(game.step);
       const liftF = egg.T[0];
+      const before = inPot ? snapshot(egg) : null;
       if (plated) bathe(egg);
       return {
-        i, liftF, depth: 0, rough: false, offset: 0, cut: 0, pressure: 0, split: 0, peeled: game.step === 'open',
+        i, liftF, before, flip: 0, wait: 0, depth: 0, rough: false, offset: 0, cut: 0, pressure: 0, split: 0, peeled: game.step === 'open',
         state: plated ? 'plated' : chilling ? 'cooling' : inPot ? 'water' : 'home',
         pos: chilling ? new THREE.Vector3(...(plated ? ON_PLATE : IN_BOWL)) : inPot ? new THREE.Vector3(SPOTS[i][0], WATER_BED, SPOTS[i][1]) : new THREE.Vector3(x, LIE, z),
         vel: new THREE.Vector3(),
@@ -191,7 +196,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, bend: 0, lean: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), before: null, flip: 0, wait: 0, white: 40, inBand: false, depth: 0, rough: false, offset: 0, bend: 0, lean: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -256,6 +261,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       game.gesture = null;
       gl.domElement.style.cursor = '';
       e.liftF = e.egg.T[0];
+      e.before = snapshot(e.egg);
       game.splash(e.pos.x, e.pos.z, 0.55);
       fly(e, 'toBowl', IN_BOWL);
     };
@@ -564,10 +570,18 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           e.state = 'open';
           game.drawLine?.(null);
           e.pop = still ? 1 : 0;
-          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, bend: e.bend, sliceHelped: e.sliceHelped, peak: e.egg.max[0], pos: e.pos.clone() });
+          callback.current({ kind: 'result', result: e.result, stopped: e.before?.kind ?? e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, bend: e.bend, sliceHelped: e.sliceHelped, peak: e.egg.max[0], pos: e.pos.clone() });
         }
       } else if (e.state === 'ready' || e.state === 'open') {
-        // resting where it landed
+        // Resting where it landed. After a good look at the real egg, one half
+        // turns over like a card to show the egg that stopped cooking.
+        if (e.state === 'open' && game.compare && game.step === 'result' && !game.moving) {
+          e.wait += dt;
+          if (e.wait > 1.5 || still) {
+            if (e.flip === 0) game.audio?.camera();
+            e.flip = Math.min(1, e.flip + (still ? 1 : dt / 0.7));
+          }
+        }
       } else {
         const [x, z] = home(e); // also follows a window resize
         pos.x += (x - pos.x) * Math.min(1, dt * 8);
@@ -614,11 +628,14 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         const ratio = uneven / LIE;
         g.scale.z *= 1 - 0.095 * Math.sin(Math.PI * e.cut);
         for (const [half, sign] of [[cuts.current[e.i], 1], [others.current[e.i], -1]]) {
-          half.scale.z *= 1 + sign * ratio;
-          half.scale.x *= 1 - 0.42 * ratio ** 2 + sign * ratio * 0.56 * e.split;
+          const flipped = sign < 0 && e.flip > 0.5; // the what-if half is a clean, even one
+          const r = flipped ? 0 : ratio;
+          half.scale.z *= 1 + sign * r;
+          half.scale.x *= 1 - 0.42 * r ** 2 + sign * r * 0.56 * e.split;
+          if (sign < 0) half.scale.x *= Math.max(0.03, Math.abs(Math.cos(Math.PI * e.flip)));
           half.position.x = shift - sign * spread;
-          half.position.y = -sign * uneven * Math.sin(e.split * Math.PI);
-          half.rotation.z = (e.lean ?? 0) * 0.5 * e.split;
+          half.position.y = flipped ? 0 : -sign * uneven * Math.sin(e.split * Math.PI);
+          half.rotation.z = flipped ? 0 : (e.lean ?? 0) * 0.5 * e.split;
           half.position.z = 0;
         }
         v.q.setFromEuler(v.e.set(-1.55 + (0.7 - 0.4 * game.above) * e.split, 0, 0));
@@ -642,6 +659,15 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       u.ringMax.value.set(e.egg.max);
       u.hot.value = e.egg.hot;
       u.heatView.value = onPlate ? THERMAL.value : 1;
+      const showing = e.flip > 0.5 && e.before;
+      others.current[e.i].children[1].material = showing ? whatIf : faces[e.i];
+      if (showing) {
+        const w = whatIf.userData.uniforms;
+        w.ringT.value.set(e.before.T);
+        w.ringMax.value.set(e.before.max);
+        w.hot.value = e.before.hot;
+        w.heatView.value = THERMAL.value;
+      }
       shells[e.i].userData.shellF.value = e.egg.T[ringCount];
 
       game.iceEgg = e.state === 'cooling' || (e.state === 'ready' && game.step === 'ice') ? pos : game.iceEgg;
@@ -657,6 +683,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         tag.classList.toggle('is-pulled', pulled);
         const timingIce = icing && e.ice.progress >= 1;
         tag.classList.toggle('is-aiming', (game.step === 'lift' && (e.state === 'water' || pulled)) || timingIce);
+        tag.classList.toggle('is-free', game.step === 'lift' && Boolean(game.target.needs));
         if (show) {
           v.p.copy(pos);
           v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y + 0.36 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
@@ -682,7 +709,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             tag.children[1].textContent = Math.floor(e.ice.progress * 100) + '%';
             tag.removeAttribute('data-zone');
           } else if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F`;
-          else if (game.step === 'lift') {
+          else if (game.step === 'lift' && game.target.needs) {
+            // no gold zone: just how hot the middle is, and how hot this yolk has to get
+            const { needs, becomes } = game.target;
+            tag.children[1].textContent = `${becomes} at ${needs}°F`;
+            tag.removeAttribute('data-zone');
+            aim(tag, { band: [needs, needs], near: [needs, needs] }, e.egg.T[0], needs - 50, 70);
+          } else if (game.step === 'lift') {
             const { band, near } = game.target;
             const [low] = band;
             const mid = Math.round(e.egg.T[0]);

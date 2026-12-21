@@ -1591,13 +1591,56 @@ button.button:disabled {
   overflow-y: auto;
 }
 
-.sim-carry {
-  margin-top: 10px;
-  font-variant-numeric: tabular-nums;
+.sim-hint {
+  margin-top: 8px;
+  color: var(--yolk);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.3;
 }
 
-.sim-carry b {
-  color: var(--yolk);
+/* names for the two halves, once one has turned over to the what-if egg */
+.sim-halves {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.sim-halves.is-shown {
+  opacity: 1;
+}
+
+.sim-halves p {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 11.5rem;
+  margin: 0;
+  padding: 7px 12px 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #0b1b1f;
+  color: var(--cream);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.sim-halves p + p {
+  border: 2px dashed var(--yolk);
+}
+
+.sim-halves b {
+  display: block;
+  font-weight: 800;
+}
+
+.sim-page .sim-goals button.is-next {
+  box-shadow: 0 5px 0 #b3a27f, 0 0 0 4px var(--yolk);
 }
 
 .sim-goals .is-earned {
@@ -2464,6 +2507,16 @@ button.button:disabled {
   transform: translateX(-50%);
 }
 
+/* no gold zone: one mark for how hot this yolk has to get */
+.sim-tags .is-free .sim-aim {
+  background: #47585d;
+}
+
+.sim-tags .is-free .sim-aim::before {
+  width: 4px;
+  transform: translateX(-50%);
+}
+
 .sim-tags [data-zone='gold'] .sim-aim::before {
   background: #fff2be;
 }
@@ -2614,7 +2667,7 @@ button.button:disabled {
     display: none;
   }
 
-  .sim-carry,
+  .sim-hint,
   .sim-won,
   .sim-goals {
     margin-top: 8px;
@@ -2622,6 +2675,16 @@ button.button:disabled {
 
   .sim-won svg {
     width: 34px;
+  }
+
+  .sim-hint {
+    font-size: 1rem;
+  }
+
+  .sim-halves p {
+    max-width: 9.4rem;
+    padding: 5px 8px 6px;
+    font-size: 0.8125rem;
   }
 
   .sim-won b {

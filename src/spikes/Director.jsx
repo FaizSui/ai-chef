@@ -64,7 +64,24 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
   return null;
 }
 
-/** The bubble gauge, pinned to the front of the pot while you're keeping it gentle. */
+/** Names the two halves once one of them has flipped over to the what-if egg. */
+export function HalfLabels({ game, el }) {
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    const box = el.current;
+    if (!box) return;
+    const e = game.eggs[game.focus];
+    const on = game.step === 'result' && !game.moving && game.compare && e?.flip > 0.5;
+    box.classList.toggle('is-shown', Boolean(on));
+    if (!on) return;
+    [...box.children].forEach((label, i) => {
+      v.set(e.pos.x + (i ? 0.265 : -0.265), 0.56, e.pos.z - 0.3).project(camera);
+      label.style.transform = `translate(${size.width > 620 ? '-50%' : i ? '-28%' : '-72%'}, -100%) translate(${((v.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.y * 0.5) * size.height).toFixed(1)}px)`;
+    });
+  });
+  return null;
+}
+
 const TOP = 1.15; // the level gauge runs a little past the line, so you can see going over
 /** A level gauge beside the pot while pouring: the water rises in a tube next to a yellow fill line. */
 export function LevelGauge({ game, el }) {
@@ -84,6 +101,7 @@ export function LevelGauge({ game, el }) {
   return null;
 }
 
+/** The bubble gauge, pinned to the front of the pot while you're keeping it gentle. */
 export function BoilGauge({ game, el }) {
   const at = useRef(0);
   const v = useMemo(() => new THREE.Vector3(), []);

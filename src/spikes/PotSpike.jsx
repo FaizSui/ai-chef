@@ -9,10 +9,10 @@ import { BOUNDS, FLOOR_Y, POT_H, POT_Y, R_IN, STOVE_H, SURFACE_Y, WATER_Y, creat
 import { Eggs, EGG_COUNT } from './Eggs.jsx';
 import { Probe } from './Probe.jsx';
 import { Monitor } from './Monitor.jsx';
-import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
+import { COUNT, GOALS, ORDER, STEPS, judgeFor, story } from './guide.js';
 import { allGold, flameMedal, MEDALS, sliceMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
-import { BoilGauge, Director, LevelGauge, Pointers } from './Director.jsx';
+import { BoilGauge, Director, HalfLabels, LevelGauge, Pointers } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
 import { Jug } from './Jug.jsx';
@@ -110,12 +110,13 @@ export default function PotSpike() {
   const arrow = useRef(null);
   const gauge = useRef(null);
   const levelGauge = useRef(null);
+  const halves = useRef(null);
 
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
   const [moving, setMoving] = useState(false);
   const [leaving, setLeaving] = useState(false); // the words fade out just before the camera goes
-  const [goal, setGoal] = useState('jammy');
+  const [goal, setGoal] = useState(GOALS[params.get('goal')] ? params.get('goal') : 'jammy');
   const [records, setRecords] = useState({});
   const [won, setWon] = useState(() => (FIRST > at('boil') ? { flame: { grade: 'silver', note: '2 spills' } } : {})); // medals: { flame: { grade, note }, ... }
   const [popping, setPopping] = useState(null); // the one being shown off
@@ -126,6 +127,8 @@ export default function PotSpike() {
     game.audio.medal(medal.grade);
   };
   const [result, setResult] = useState(null);
+  const misses = useRef({}); // how many times in a row each order came out too soon or too long
+  const named = useRef(false); // carryover cooking gets its name once
   const [say, setSay] = useState('');
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
   const [graph, setGraph] = useState(false);
@@ -244,6 +247,13 @@ export default function PotSpike() {
       peak: Math.round(e.peak),
       pos: e.pos,
     };
+    if (GOALS[goal].needs) {
+      const before = misses.current[goal];
+      misses.current[goal] = r.right ? null : { title: r.title, count: before?.title === r.title ? before.count + 1 : 1 };
+      r.story = story({ goal, result: e.result, stopped: e.stopped, liftF: e.liftF, peak: e.peak, misses: misses.current[goal]?.count, named: named.current });
+      if (r.story.compare) named.current = true;
+    }
+    game.compare = Boolean(r.story?.compare); // flip one half over to the egg that stopped cooking
     setResult(r);
     // Grade on opening so the first visible verdict already includes Timing.
     const timing = timingMedal({ goal, right: r.right, liftF: r.liftF, ice: e.ice });
@@ -297,6 +307,8 @@ export default function PotSpike() {
   const level = heat < 0.06 ? 'Off' : heat < 0.43 ? 'Simmer' : heat < 0.8 ? 'Boil' : 'Rolling boil';
   const numbers = step.big === 'water' || step.big === 'clock';
   const playing = step.title;
+  const missed = result && !result.right; // same order again, while it's fresh
+  const nextUp = missed ? goal : ORDER.find((id) => !records[id]);
 
   return (
     <main
@@ -351,6 +363,7 @@ export default function PotSpike() {
               }}
             />
             <BoilGauge game={game} el={gauge} />
+            <HalfLabels game={game} el={halves} />
             <LevelGauge game={game} el={levelGauge} />
             <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : params.has('fps') && <FpsMeter target={fpsRef} quality={quality} />}
@@ -370,6 +383,14 @@ export default function PotSpike() {
         <circle r="38" />
         <path markerEnd="url(#sim-head)" />
       </svg>
+      <div className="sim-halves" ref={halves}>
+        {step.id === 'result' && result?.story?.compare && (
+          <>
+            <p><b>Your egg</b> reached {result.peak}°F</p>
+            <p><b>If it stopped cooking</b> at {result.lift}°F</p>
+          </>
+        )}
+      </div>
       <div className="sim-level" ref={levelGauge} aria-hidden="true">
         <i />
         <span>Line</span>
@@ -416,7 +437,7 @@ export default function PotSpike() {
 
       {step.id === 'start' && (
         <div className="sim-start">
-          <p>Cook an egg with a firm white and a runny yolk, and see the heat move through it.</p>
+          <p>Cook an egg with a firm white and a runny yolk. You’ll see the heat move through it.</p>
           <button type="button" className="sim-action" onClick={() => (game.audio.press(), travel('pour'))}>
             Start cooking
           </button>
@@ -440,8 +461,8 @@ export default function PotSpike() {
       {step.id === 'result' && result && (
         <section className="sim-card is-result" aria-live="polite">
           <h2>{result.kind} · {result.time}</h2>
-          <p className="sim-card-say">{result.why} {result.retry}</p>
-          <p className="sim-carry">{result.slice.note} · Lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
+          <p className="sim-card-say">{result.story ? result.story.say : `${result.why} ${result.retry}`}</p>
+          {result.story?.hint && <p className="sim-hint">{result.story.hint}</p>}
           <ul className="sim-won">
             {MEDALS.map(({ id, name }) => (
               <li key={id} title={won[id]?.note}>
@@ -452,17 +473,17 @@ export default function PotSpike() {
               </li>
             ))}
           </ul>
-          {won.flame && won.flame.grade !== 'gold' && (
+          {won.flame && won.flame.grade !== 'gold' && !result.story && (
             <button type="button" className="sim-relight" onClick={relight}>
               Retry flame
             </button>
           )}
           <p className="sim-card-why">
-            {Object.keys(records).length === 3 ? 'All three! Same egg, different times.' : `${Object.keys(records).length} of 3 done. Cook another egg.`}
+            {missed ? `Try ${GOALS[goal].name.toLowerCase()} again.` : nextUp ? `Next order: ${GOALS[nextUp].name.toLowerCase()}, with a ${GOALS[nextUp].want}.` : 'You cooked all three. Cook any egg again.'}
           </p>
           <div className="sim-goals">
             {Object.entries(GOALS).map(([id, g]) => (
-              <button type="button" key={id} onClick={() => again(id)}>
+              <button type="button" key={id} className={id === nextUp ? 'is-next' : ''} onClick={() => again(id)}>
                 <EggPicture yolk={g.yolk} shine={g.shine} />
                 <b>{g.name}</b>
                 <span className={records[id] ? 'is-earned' : ''}>{records[id] || g.want}</span>

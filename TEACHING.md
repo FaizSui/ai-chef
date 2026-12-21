@@ -1,84 +1,73 @@
-# Teaching plan (draft)
+# Teaching plan
 
-How the boiled egg game teaches science without lesson cards. Nothing here is built yet.
+How the boiled egg game teaches science without lesson cards.
 
-## The one rule
-**The game teaches; text only points at what just happened.** No questions, cards or diagrams between steps. If an idea can't be shown by what the player does and sees, it waits.
+## Keep the teaching inside the game
+There are no questions, cards or diagrams between steps. Text only describes what just happened to the player's own egg. If an idea can't be shown through something the player does and sees, we leave it out for now.
 
-Why: in a study of a math game, putting the math inside the fighting worked better than putting it in a quiz, and kids kept playing about seven times longer (Habgood & Ainsworth, 2011). In *Physics Playground*, extra help screens were mostly ignored, and wordy ones were rated worst (Shute et al., 2020).
+Two studies point this way. In a math game, putting the math inside the fighting taught more than putting it in a quiz, and kids chose to play that version about seven times longer (Habgood & Ainsworth, 2011). In *Physics Playground*, players mostly ignored the extra help screens and rated the wordy ones lowest (Shute et al., 2020).
 
-## What players should walk away knowing
-1. **Heat moves from the outside in, so the middle heats last.**
-2. **The middle keeps cooking after you pull the egg out.** Cooks call this *carryover cooking*.
-3. **Boiling water stays at 212°F.** A bigger flame makes it boil faster and wilder, not hotter.
+## What players should learn
+1. Heat moves from the outside in, so the middle heats last.
+2. The middle keeps cooking after you take the egg out of the pot. Cooks call this *carryover cooking*.
+3. Boiling water stays at 212°F. A bigger flame makes it boil faster and wilder, but the water gets no hotter.
 
-Everything else (proteins, the ice bath, medal scoring) supports these three or stays silent.
+The medium order is built around the second one. The other two are there to see during every cook.
 
-## What kids often believe, and what the game shows instead
+## What kids often believe
 | Common belief | Source | What the player sees |
 |---|---|---|
-| Boiling water keeps getting hotter if you keep heating it. | Documented (Erickson & Tiberghien, 1985; NSTA) | On High the bubbles go wild while the big number stays at **212°F**. |
-| Heat and temperature are the same thing. | Documented (same sources) | Same water temperature, but the outside and the middle of the egg read very differently. |
-| Cold is a thing that flows into objects. | Documented (Open University review; Ohio State) | In the ice, heat leaves the egg. We never say "the cold goes in". |
-| An egg stops cooking when you take it out of the pot. | **Our guess.** We found no study of this one. Check it in playtests. | The medium order's reveal (below). |
+| Boiling water keeps getting hotter if you keep heating it. | Erickson & Tiberghien, 1985; NSTA | On High the bubbles go wild and the big number stays at 212°F. |
+| Heat and temperature are the same thing. | Same sources | The water is one temperature, but the outside and the middle of the egg read very differently. |
+| Cold is a thing that flows into objects. | Open University review; Ohio State | Heat leaves the egg in the ice. We never write "the cold goes in". |
+| An egg stops cooking when you take it out of the pot. | Our guess. We found no study of it, so check it in playtests. | The two halves after a medium egg. |
 
 ## The orders
-Each order changes **one thing** from the one before, so the difference on the plate is the lesson. (Idea from variation theory: people notice what changes when everything else stays the same.)
 
-### Order 1: Soft
-Learn the controls. The timing bar shows the gold zone, as it does now. The result is simply "soft".
+### Soft
+The timing bar shows the gold zone while the player learns the controls. We don't teach carryover here because there would be nothing to see: in our heat model, a soft egg looks soft even if it stops cooking the moment it leaves the pot.
 
-*Why no carryover lesson here:* our heat model says a soft egg would look soft even if it had stopped cooking the moment it left the pot. There would be nothing to see.
+### Medium
+The gold zone is gone. The bar has one mark, "Thick at 149°F", and the player decides when to take the egg out.
 
-### Order 2: Medium, without the gold zone
-The bar still shows the middle's temperature, but not where to stop. The ticket says what a thick yolk needs: **about 149°F**.
+We expect most players to wait for 149°F and get a hard egg. They try first and find out why afterward (a method called productive failure).
 
-We expect most players to pull at about 149°F and get a **hard** egg. That miss is the point: they try first, then find out why (productive failure).
+After the slice, the right half flips over to show a what-if egg:
+- Left: "Your egg", with the temperature it reached. It's hard.
+- Right: "If it stopped cooking at 149°F". It's medium.
 
-**The reveal, at the slice:** two halves side by side.
-- **Yours:** hard. "Kept cooking after you pulled it."
-- **If it had stopped when you pulled it:** medium.
+The card says how much the middle warmed after the egg came out, using that egg's own numbers (19°F in this example). The first time, it also gives the name, carryover cooking.
 
-One line under them, with the real number from their egg: *"Your egg's middle warmed 19°F after it left the pot."* That's the whole lesson. The word *carryover* can appear here, once.
+A player who takes the egg out at about 127°F gets a medium egg, and the what-if half is runny.
 
-If they pull at about 127°F instead, their egg is medium and the other half is runny. Same idea, from the other side.
+### Hard
+The same bar with a mark at 158°F and no gold zone. A player who understood the medium order takes this egg out early, at about 141°F. One who didn't will wait for 158°F. They still get a firm yolk, but the card says it was already firm.
 
-### Order 3: Hard, or any order again
-Now they use what they saw, with no help. This is where we find out if they learned it.
-
-## Hints, only after a miss
-Never before. One step at a time, and only for the same kind of miss:
-1. "Look at both halves. Which one is hotter?"
-2. "The middle keeps warming after you pull it. Pull earlier."
-3. "For medium, pull at about 127°F."
+## Hints
+Hints only show up after a miss on the medium or hard order, one step at a time:
+1. "Look at both halves. What changed after you took the egg out?"
+2. "The middle keeps warming after the egg comes out, so take it out sooner."
+3. "For medium, take it out at about 127°F."
 
 ## Words
-- **Use freely:** heat, middle, outside, thick, runny, keeps cooking.
-- **Teach one, after they've seen it:** carryover cooking.
-- **Never use:** conduction, denature, coagulate, equilibrium.
+We use heat, middle, outside, thick, runny and keeps cooking. We teach one new term, carryover cooking, after the player has seen it happen. We avoid conduction, denature, coagulate and equilibrium.
 
-## Cut
-- GPT's whole "science cook": the prediction questions, the protein diagram and the "Can you boil past 212°F?" card.
-- The line "Heat inside still warms the middle. Gold is when it stops." The bar already shows it.
-- Any screen with more than one sentence about science.
-
-## Be careful
-- **Don't say ice stops the cooking.** In our model, an egg cooled in ice peaks only about 1 to 2°F lower than one left on the counter. Ice cools the egg to touch and peel. The middle finishes cooking either way.
-- **The "stopped when you pulled it" egg is a what-if.** Label it that way, because it can't really happen.
+## Science to be careful with
+- Ice does not stop the cooking. In our model, an egg cooled in ice peaks only about 1 to 2°F lower than one left on the counter. The ice makes the egg cool enough to hold and peel.
+- The what-if half can't happen in real life, so its label starts with "If".
 - Every temperature comes from the heat model. See `SCIENCE.md`.
 
-## How we'll know it works
-Watch what kids do, not what they say:
-- **First try at medium:** do they pull near 149°F? If most do, the belief is real and the reveal has a job.
-- **Second try:** do they pull earlier without being told? That's the learning.
-- **Afterwards, one question:** "A steak comes off the grill at 130°F. What happens next?" It's a new food, but the same idea.
+## How to tell if it works
+Start with 3 to 5 kids, one at a time, with a parent's OK. Watch them play and don't help.
 
-Start with 3 to 5 kids, one at a time, with a parent's OK. Watch and don't help.
+- On the first medium egg, do they take it out near 149°F? If most do, the belief is real.
+- On the second one, do they take it out earlier without being told? That would mean they learned it.
+- Afterward, ask one question: "A steak comes off the grill at 130°F. What happens next?" It checks whether the idea carries over to another food.
 
 ## Questions for Dr. Alipour
 1. Is carryover cooking a good main idea, or should another one lead?
-2. Is letting kids fail once on purpose OK for this study?
-3. Is "do they pull earlier the second time" a useful thing to measure?
+2. Is it OK for this study to let kids fail once on purpose?
+3. Is "do they take it out earlier the second time" a useful thing to measure?
 
 ## Sources
 - Erickson & Tiberghien, "Heat and temperature", in *Children's Ideas in Science* (1985).
@@ -88,4 +77,4 @@ Start with 3 to 5 kids, one at a time, with a parent's OK. Watch and don't help.
 - Habgood & Ainsworth (2011), [intrinsic integration](https://nottingham-repository.worktribe.com/output/23577510).
 - Shute et al. (2020), [Physics Playground supports](https://link.springer.com/article/10.1007/s40593-020-00196-1).
 
-The last two were found by another chat's research and haven't been read in full here.
+We have only read summaries of these. Read the originals before citing them in anything formal.
