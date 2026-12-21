@@ -53,12 +53,12 @@ export function Utensils({ game, still, grab }) {
     }
     const active = game.eggs[game.focus];
     const k = knife.current;
-    k.visible = game.look < 0.5 && game.step === 'open' && active?.state === 'plated' && active.split < 0.35;
+    // it only comes in once the cutting line is drawn, so the egg is clear to draw on
+    k.visible = game.look < 0.5 && game.step === 'open' && active?.state === 'plated' && active.autoSplit && active.split < 0.35;
     if (k.visible) {
       const u = active.cut;
       k.position.copy(active.pos);
-      k.position.x += active.offset + (active.drift ?? 0);
-      k.rotation.y = -(active.drift ?? 0) * 1.6; // a wandering hand twists the blade
+      k.position.x += active.offset;
       k.position.y = 0.565 - 0.507 * u + active.split * 1.6;
       k.position.z += (u - 0.5) * 0.18;
       k.rotation.x = -0.17 * (1 - u);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BOWL, FLOOR_Y, PLATE, POT_H, POT_Y, SURFACE_Y } from './dims.js';
-import { timingZone } from './medals.js';
+import { bendOf, timingZone } from './medals.js';
 import { stir } from './cooking.js';
 import { Utensils } from './Utensils.jsx';
 import { iceRate, iceTarget, iceZone, settle, bathe } from './icebath.js';
@@ -191,7 +191,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, drift: 0, wobble: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, bend: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -206,6 +206,23 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     e.rough = false;
     const [x, z] = home(e);
     fly(e, 'returning', [x, LIE, z]);
+  };
+
+  // A drawn line becomes the cut, if it goes far enough down the egg.
+  const finishLine = ({ egg: e, points, mid, width, height }) => {
+    const ys = points.map((p) => p[1]);
+    const down = Math.max(...ys) - Math.min(...ys);
+    if (points.length < 3 || down < height * 0.7) {
+      game.shortLine = performance.now(); // too short: try again
+      game.drawLine?.(null);
+      return;
+    }
+    e.bend = bendOf(points) / width;
+    // the halves split where the line crossed the egg's middle
+    const across = points.reduce((best, p) => (Math.abs(p[1] - mid[1]) < Math.abs(best[1] - mid[1]) ? p : best));
+    e.offset = THREE.MathUtils.clamp(((across[0] - mid[0]) / width) * 2 * LIE, -0.102, 0.102);
+    e.autoSplit = true;
+    game.audio?.press();
   };
 
   // Bobbing in the ice water, drifting to wherever it was slid.
@@ -258,6 +275,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       if (!e.cut) e.offset = 0;
       e.sliceHelped = true;
       e.autoSplit = true;
+      game.drawLine?.(null);
     };
     game.reset = () => {
       game.peel?.reset();
@@ -288,18 +306,17 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         pull.egg.wander = [dx * k, dz * k];
         return;
       }
-      const amount = Math.max(0, ev.clientY - pull.y) / pull.distance;
-      const egg = pull.egg;
-      // the knife goes where the hand goes; wandering sideways while cutting makes a crooked cut
-      if (egg.cut < 1) {
-        egg.drift = THREE.MathUtils.clamp((ev.clientX - pull.x) / pull.unit, -0.16, 0.16);
-        if (egg.pressure > 0.02) egg.wobble = Math.max(egg.wobble ?? 0, Math.abs(egg.drift));
+      if (pull.draw) {
+        const p = [ev.clientX - pull.rect.left, ev.clientY - pull.rect.top];
+        const last = pull.points[pull.points.length - 1];
+        if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 2) pull.points.push(p);
+        game.drawLine?.(pull.points);
       }
-      egg.pressure = Math.min(1, Math.max(egg.pressure, pull.start + amount));
     };
     const release = (ev) => {
       if (ev.type === 'pointerup') move(ev);
       if (game.gesture && (game.gesture.id === ev.pointerId || ev.type === 'blur')) {
+        if (game.gesture.draw) finishLine(game.gesture);
         game.gesture = null;
         gl.domElement.style.cursor = '';
       }
@@ -345,17 +362,19 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       game.audio?.press();
       gl.domElement.setPointerCapture(ev.pointerId);
       gl.domElement.style.cursor = 'grabbing';
-      if (!e.pressure) {
-        v.ray.setFromCamera(pointer, camera);
-        const { origin, direction } = v.ray.ray;
-        const offset = origin.x + direction.x * ((e.pos.y - origin.y) / direction.y) - e.pos.x;
-        e.offset = THREE.MathUtils.clamp(offset, -0.102, 0.102);
-      }
-      // how many pixels one scene unit is, across the egg, to turn sideways drift into scene units
-      const a = v.p.copy(e.pos).project(camera).x;
-      const b = v.x.copy(e.pos).setX(e.pos.x + 1).project(camera).x;
-      const unit = Math.max(1, Math.abs(b - a) * 0.5 * size.width);
-      game.gesture = { id: ev.pointerId, x: ev.clientX - (e.drift ?? 0) * unit, y: ev.clientY, unit, distance: Math.min(126, size.height * 0.17, size.width * 0.29), start: e.pressure, egg: e };
+      // draw the cut: a line down the egg, judged on how straight it is
+      const rect = gl.domElement.getBoundingClientRect();
+      const at = (p) => [(p.x * 0.5 + 0.5) * size.width, (0.5 - p.y * 0.5) * size.height];
+      const mid = at(v.p.copy(e.pos).project(camera));
+      const side = at(v.x.copy(e.pos).setX(e.pos.x + LIE).project(camera));
+      const end = at(v.x.copy(e.pos).setZ(e.pos.z + SCALE).project(camera));
+      game.gesture = {
+        id: ev.pointerId, draw: true, egg: e, rect, mid,
+        width: Math.max(20, Math.abs(side[0] - mid[0]) * 2), // the egg's width on screen
+        height: Math.max(30, Math.abs(end[1] - mid[1]) * 2),
+        points: [[ev.clientX - rect.left, ev.clientY - rect.top]],
+      };
+      game.drawLine?.(game.gesture.points);
       return;
     }
     // stirred: now a tap takes it out, timed to the moment the finger goes down
@@ -535,8 +554,9 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           gl.domElement.style.cursor = '';
           e.result = judge(e.egg);
           e.state = 'open';
+          game.drawLine?.(null);
           e.pop = still ? 1 : 0;
-          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, wobble: e.wobble, sliceHelped: e.sliceHelped, peak: e.egg.max[0], pos: e.pos.clone() });
+          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, bend: e.bend, sliceHelped: e.sliceHelped, peak: e.egg.max[0], pos: e.pos.clone() });
         }
       } else if (e.state === 'ready' || e.state === 'open') {
         // resting where it landed

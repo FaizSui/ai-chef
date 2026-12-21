@@ -240,7 +240,7 @@ export default function PotSpike() {
       time: formatClock(e.time),
       lift: Math.round(e.liftF),
       liftF: e.liftF,
-      slice: sliceMedal({ wobble: e.wobble, offset: e.offset, helped: e.sliceHelped }),
+      slice: sliceMedal({ bend: e.bend, helped: e.sliceHelped }),
       peak: Math.round(e.peak),
       pos: e.pos,
     };
@@ -322,6 +322,12 @@ export default function PotSpike() {
       </div>
 
       <div className="sim-canvas">
+        {/* the line you draw to slice the egg */}
+        <svg className="sim-draw" aria-hidden="true">
+          <polyline ref={(el) => {
+            game.drawLine = el ? (points) => el.setAttribute('points', points ? points.map((p) => p.join(',')).join(' ') : '') : null;
+          }} />
+        </svg>
         <Canvas
           shadows={OFF.has('shadow') ? false : 'percentage'}
           dpr={CAPTURE ? 1 : Math.min(DPR[quality], window.devicePixelRatio || 1)}

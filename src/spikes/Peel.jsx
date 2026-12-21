@@ -14,6 +14,7 @@ const N = 18;
 const SCALE = 0.32; // same size as the eggs in Eggs.jsx
 const BARE = 0.965; // the egg under the shell is a little smaller
 const TAPS = 6; // the last tap cracks whatever is left
+const APART = 0.22; // each tap has to land at least this far (an angle) from the ones before
 const SPREAD = [0.75, 0.9, 1.05, 1.25, 1.6, 4]; // how far the cracks run on each tap, as an angle in radians
 const LEFTOVERS = 3; // once this few are left, they fall off by themselves
 const REACH = Math.cos(0.8); // a swipe only lifts shell this close (an angle) to where the finger crossed
@@ -257,6 +258,8 @@ export function Peel({ game }) {
       taken: new Array(N).fill(false),
       dent: 0,
       turnAt: null, // when to roll the egg over
+      tapped: [], // where each tap landed, so the next one has to go somewhere new
+      sameAt: -9,
       taps: 0,
       swipes: 0, // counted for the medal
       helped: false,
@@ -269,7 +272,7 @@ export function Peel({ game }) {
       box: new THREE.Object3D(),
     };
     state.reset = () => {
-      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, strips: [], readyAt: Infinity, dent: 0, turnAt: null, swipes: 0, helped: false, taps: 0, drag: null });
+      Object.assign(state, { phase: 'crack', roll: 0, rollTo: 0, bump: 0, auto: false, next: 0, touched: false, strips: [], readyAt: Infinity, dent: 0, turnAt: null, swipes: 0, helped: false, taps: 0, drag: null, tapped: [], sameAt: -9 });
       state.taken.fill(false);
       state.crumbs.forEach((o) => (o.life = 0));
       uniforms.dents.value.forEach((d) => d.set(0, 0, 0, 0));
@@ -562,8 +565,19 @@ export function Peel({ game }) {
     c.drag = { id: ev.pointerId, x: ev.nativeEvent.clientX, y: ev.nativeEvent.clientY, radius, onEgg, point, distance: 0, strips: 1, stroke: { got: 0 } };
     // A quick fourth touch can start peeling before the crack animation finishes.
     if (c.phase === 'crack' && c.taps >= TAPS) c.phase = 'peel';
-    if (c.phase === 'crack') crack(point);
-    else if (c.phase === 'peel' && onEgg) {
+    if (c.phase === 'crack') {
+      if (!onEgg) return;
+      // a tap on a spot that's already cracked does nothing: spread them around the egg
+      if (c.tapped.some((d) => d.angleTo(point) < APART)) {
+        c.sameAt = c.time;
+        c.bump = Math.max(c.bump, 0.25);
+        game.audio?.press();
+        return;
+      }
+      c.tapped.push(point.clone());
+      c.sameAt = -9;
+      crack(point);
+    } else if (c.phase === 'peel' && onEgg) {
       c.swipes++;
       c.strips.push({ point, dir: null, stroke: c.drag.stroke });
     }

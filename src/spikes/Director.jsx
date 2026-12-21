@@ -144,7 +144,7 @@ export function Pointers({ game, kind, svg }) {
       return;
     }
     const egg = kind === 'egg' ? game.eggs.find((e) => e.state === 'home') : game.eggs[game.focus];
-    const busy = game.moving || (kind === 'stir' && (egg?.ice?.auto || egg?.state !== 'cooling' || egg?.ice?.progress >= 1)) || (game.step === 'peel' && (game.peel?.touched || egg?.state !== 'plated')) || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
+    const busy = game.moving || (kind === 'split' && egg?.autoSplit) || (kind === 'stir' && (egg?.ice?.auto || egg?.state !== 'cooling' || egg?.ice?.progress >= 1)) || (game.step === 'peel' && (game.peel?.touched || egg?.state !== 'plated')) || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
     el.classList.toggle('is-shown', Boolean(kind && egg && !busy));
     if (!kind || !egg || busy) return;
     const a = px(v.a.copy(egg.pos));

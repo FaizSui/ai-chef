@@ -30,16 +30,21 @@ export function timingMedal({ goal, right, liftF, ice = 'gold' }) {
 }
 
 /**
- * Sliced it straight down the middle. `wobble` is how far the knife wandered
- * sideways during the cut and `offset` how far from the middle it started, both
- * in scene units (the egg is about 0.49 wide).
+ * Drew a straight line down the egg. `bend` is how far the drawn line strays from
+ * a straight one between its two ends, as a fraction of the egg's width.
  */
-export function sliceMedal({ wobble = 0, offset = 0, helped }) {
+export function sliceMedal({ bend = 0, helped }) {
   if (helped) return { grade: 'silver', note: 'With help' };
-  const off = Math.abs(offset);
-  const grade = wobble <= 0.03 && off <= 0.032 ? 'gold' : wobble <= 0.07 && off <= 0.07 ? 'silver' : 'bronze';
-  const note = wobble > 0.07 ? 'Crooked cut' : wobble > 0.03 ? 'A little crooked' : off > 0.032 ? 'Straight, off center' : 'Straight and even';
-  return { grade, note };
+  const grade = bend <= 0.035 ? 'gold' : bend <= 0.09 ? 'silver' : 'bronze';
+  return { grade, note: grade === 'gold' ? 'Straight cut' : grade === 'silver' ? 'A little wobbly' : 'Wobbly cut' };
+}
+
+/** How far a drawn path strays from the straight line between its ends, in the same units as the points. */
+export function bendOf(points) {
+  const [ax, ay] = points[0];
+  const [bx, by] = points[points.length - 1];
+  const length = Math.hypot(bx - ax, by - ay) || 1;
+  return points.reduce((most, [x, y]) => Math.max(most, Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / length), 0);
 }
 
 /** Peeled it in as few swipes as possible. (Not a medal any more; kept for reference.) */

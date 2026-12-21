@@ -4,7 +4,7 @@ import { BOIL_F, createEgg, heat, ICE_F, judge } from '../src/data/eggheat.js';
 import { GOALS } from '../src/spikes/guide.js';
 import { bathe, iceRate, iceTarget, iceZone, settle } from '../src/spikes/icebath.js';
 const settleCopy = (egg) => settle(egg);
-import { allGold, flameMedal, sliceMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
+import { allGold, bendOf, flameMedal, sliceMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
 
 test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
   assert.equal(flameMedal({ spills: 0 }).grade, 'gold');
@@ -16,14 +16,15 @@ test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
   assert.equal(flameMedal({ spills: 0, wild: 0.1 }).grade, 'gold');
 });
 
-test('slice: straight and centered is gold, a wandering knife or an off-center start is not', () => {
-  assert.equal(sliceMedal({ wobble: 0.01, offset: 0.01 }).grade, 'gold');
-  assert.equal(sliceMedal({ wobble: 0.05, offset: 0 }).grade, 'silver');
-  assert.equal(sliceMedal({ wobble: 0.01, offset: 0.05 }).grade, 'silver');
-  assert.equal(sliceMedal({ wobble: 0.12, offset: 0 }).grade, 'bronze');
-  assert.equal(sliceMedal({ wobble: 0, offset: 0.09 }).grade, 'bronze');
+test('slice: a drawn line is graded on how straight it is, even if it slants', () => {
+  const straight = Array.from({ length: 20 }, (_, i) => [100 + i * 2, 50 + i * 10]); // slanted but straight
+  assert.equal(bendOf(straight), 0);
+  const wavy = straight.map(([x, y], i) => [x + Math.sin(i) * 12, y]);
+  assert.ok(bendOf(wavy) > 8);
+  assert.equal(sliceMedal({ bend: 0.02 }).grade, 'gold');
+  assert.equal(sliceMedal({ bend: 0.06 }).grade, 'silver');
+  assert.equal(sliceMedal({ bend: 0.2 }).grade, 'bronze');
   assert.equal(sliceMedal({ helped: true }).grade, 'silver');
-  assert.equal(sliceMedal({ wobble: 0.1 }).note, 'Crooked cut');
 });
 
 // Cook real (modeled) eggs to every temperature and check the medal never disagrees with the egg.
