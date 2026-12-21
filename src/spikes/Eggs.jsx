@@ -191,7 +191,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
     const wait = size.width / size.height < 1.1 && ['pour', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
-  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
+  const fresh = (e) => Object.assign(e, { egg: createEgg('large'), white: 40, inBand: false, depth: 0, rough: false, offset: 0, drift: 0, wobble: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });
 
   // Fly along a smooth curve from where the egg is to `to`, clearing the pot's rim.
   const fly = (e, state, to) => {
@@ -256,6 +256,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       game.gesture = null;
       gl.domElement.style.cursor = '';
       if (!e.cut) e.offset = 0;
+      e.sliceHelped = true;
       e.autoSplit = true;
     };
     game.reset = () => {
@@ -288,7 +289,13 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         return;
       }
       const amount = Math.max(0, ev.clientY - pull.y) / pull.distance;
-      pull.egg.pressure = Math.min(1, Math.max(pull.egg.pressure, pull.start + amount));
+      const egg = pull.egg;
+      // the knife goes where the hand goes; wandering sideways while cutting makes a crooked cut
+      if (egg.cut < 1) {
+        egg.drift = THREE.MathUtils.clamp((ev.clientX - pull.x) / pull.unit, -0.16, 0.16);
+        if (egg.pressure > 0.02) egg.wobble = Math.max(egg.wobble ?? 0, Math.abs(egg.drift));
+      }
+      egg.pressure = Math.min(1, Math.max(egg.pressure, pull.start + amount));
     };
     const release = (ev) => {
       if (ev.type === 'pointerup') move(ev);
@@ -344,7 +351,11 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         const offset = origin.x + direction.x * ((e.pos.y - origin.y) / direction.y) - e.pos.x;
         e.offset = THREE.MathUtils.clamp(offset, -0.102, 0.102);
       }
-      game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(126, size.height * 0.17, size.width * 0.29), start: e.pressure, egg: e };
+      // how many pixels one scene unit is, across the egg, to turn sideways drift into scene units
+      const a = v.p.copy(e.pos).project(camera).x;
+      const b = v.x.copy(e.pos).setX(e.pos.x + 1).project(camera).x;
+      const unit = Math.max(1, Math.abs(b - a) * 0.5 * size.width);
+      game.gesture = { id: ev.pointerId, x: ev.clientX - (e.drift ?? 0) * unit, y: ev.clientY, unit, distance: Math.min(126, size.height * 0.17, size.width * 0.29), start: e.pressure, egg: e };
       return;
     }
     // stirred: now a tap takes it out, timed to the moment the finger goes down
@@ -525,7 +536,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           e.result = judge(e.egg);
           e.state = 'open';
           e.pop = still ? 1 : 0;
-          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, peak: e.egg.max[0], pos: e.pos.clone() });
+          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, wobble: e.wobble, sliceHelped: e.sliceHelped, peak: e.egg.max[0], pos: e.pos.clone() });
         }
       } else if (e.state === 'ready' || e.state === 'open') {
         // resting where it landed

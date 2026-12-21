@@ -15,7 +15,7 @@ const MARK = {
       <path d="M32 28v7l5 4M28 18h8" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
-  peel: <path d="M32 18c7 0 12 11 12 18a12 12 0 0 1-24 0l5-3 4 4 4-6 4 5 4-4c-1-7-4-14-9-14Z" />,
+  slice: <path d="M45 15l5 5-21 22-7-2Zm-24 28 4 4-7 7-4-4Z" />,
 };
 
 /** One medal, or an empty slot for it when there's no grade yet. */

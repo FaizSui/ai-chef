@@ -111,14 +111,18 @@ export const STEPS = [
   },
   {
     id: 'peel', title: 'Peel the egg', cheer: 'All clean!',
-    say: (g) => (g.peel?.phase === 'crack' ? ['Tap the egg 3 times to crack it.', 'Two more taps.', 'One more tap!', 'Cracked!'][Math.min(3, g.peel.taps)] : 'Swipe to peel. Drag to turn the egg.'),
+    say: (g) => {
+      if (g.peel?.phase !== 'crack') return 'Swipe to peel. Drag to turn the egg.';
+      const left = 6 - g.peel.taps;
+      return g.peel.taps === 0 ? 'Tap the egg all over to crack it.' : left > 1 ? `Keep tapping! ${left} more.` : left === 1 ? 'One more tap!' : 'Cracked!';
+    },
     button: 'Peel it for me', press: (g) => g.peelForMe(),
     why: 'Hot water set the white before it could stick to the shell.',
     shot: { yaw: 0.02, lift: 1.02, r: 2.25, at: [2.5, 0.3, 3.2], tall: { r: 2.5, up: 0.08 } }, arrow: 'tap', done: (g) => Boolean(focus(g)?.peeled),
   },
   {
-    id: 'open', title: 'Open it up', say: () => 'Drag down to slice the egg.', button: 'Slice for me', press: (g) => g.open(),
-    why: 'Start in the center for even halves.',
+    id: 'open', title: 'Slice it in half', say: () => 'Drag straight down to slice the egg.', button: 'Slice for me', press: (g) => g.open(),
+    why: 'Start in the center and keep the knife straight.',
     shot: { yaw: 0.02, lift: 1.15, r: 2.8, at: [2.5, 0.32, 3.2], tall: { r: 3.2, up: 0.07 } }, arrow: 'split', done: (g) => focus(g)?.state === 'open',
   },
   { id: 'result', big: 'result', shot: { yaw: 0.02, lift: 0.92, r: 2.9, at: [2.5, 0.36, 3.12], side: 0.12, tall: { r: 3.3, up: 0.17 } } },

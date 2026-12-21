@@ -29,7 +29,20 @@ export function timingMedal({ goal, right, liftF, ice = 'gold' }) {
   return { grade, note: `Pot ${WORD[lift]}, ice ${WORD[ice]}` };
 }
 
-/** Peeled it in as few swipes as possible. */
+/**
+ * Sliced it straight down the middle. `wobble` is how far the knife wandered
+ * sideways during the cut and `offset` how far from the middle it started, both
+ * in scene units (the egg is about 0.49 wide).
+ */
+export function sliceMedal({ wobble = 0, offset = 0, helped }) {
+  if (helped) return { grade: 'silver', note: 'With help' };
+  const off = Math.abs(offset);
+  const grade = wobble <= 0.03 && off <= 0.032 ? 'gold' : wobble <= 0.07 && off <= 0.07 ? 'silver' : 'bronze';
+  const note = wobble > 0.07 ? 'Crooked cut' : wobble > 0.03 ? 'A little crooked' : off > 0.032 ? 'Straight, off center' : 'Straight and even';
+  return { grade, note };
+}
+
+/** Peeled it in as few swipes as possible. (Not a medal any more; kept for reference.) */
 export function peelMedal({ swipes, helped }) {
   const grade = helped ? 'silver' : swipes <= 3 ? 'gold' : swipes <= 6 ? 'silver' : 'bronze';
   return { grade, note: helped ? 'With help' : plural(swipes, 'swipe') };
@@ -39,6 +52,6 @@ export const MEDALS = [
   { id: 'pour', name: 'Pour' },
   { id: 'flame', name: 'Flame' },
   { id: 'timing', name: 'Timing' },
-  { id: 'peel', name: 'Peel' },
+  { id: 'slice', name: 'Slice' },
 ];
 export const allGold = (won) => MEDALS.every(({ id }) => won[id]?.grade === 'gold');

@@ -4,7 +4,7 @@ import { BOIL_F, createEgg, heat, ICE_F, judge } from '../src/data/eggheat.js';
 import { GOALS } from '../src/spikes/guide.js';
 import { bathe, iceRate, iceTarget, iceZone, settle } from '../src/spikes/icebath.js';
 const settleCopy = (egg) => settle(egg);
-import { allGold, flameMedal, peelMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
+import { allGold, flameMedal, sliceMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
 
 test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
   assert.equal(flameMedal({ spills: 0 }).grade, 'gold');
@@ -16,9 +16,14 @@ test('flame: no spills is gold, help is silver, a mess is still bronze', () => {
   assert.equal(flameMedal({ spills: 0, wild: 0.1 }).grade, 'gold');
 });
 
-test('peel: fewer swipes is better', () => {
-  assert.deepEqual([2, 3, 4, 6, 7, 20].map((swipes) => peelMedal({ swipes }).grade), ['gold', 'gold', 'silver', 'silver', 'bronze', 'bronze']);
-  assert.equal(peelMedal({ swipes: 0, helped: true }).grade, 'silver');
+test('slice: straight and centered is gold, a wandering knife or an off-center start is not', () => {
+  assert.equal(sliceMedal({ wobble: 0.01, offset: 0.01 }).grade, 'gold');
+  assert.equal(sliceMedal({ wobble: 0.05, offset: 0 }).grade, 'silver');
+  assert.equal(sliceMedal({ wobble: 0.01, offset: 0.05 }).grade, 'silver');
+  assert.equal(sliceMedal({ wobble: 0.12, offset: 0 }).grade, 'bronze');
+  assert.equal(sliceMedal({ wobble: 0, offset: 0.09 }).grade, 'bronze');
+  assert.equal(sliceMedal({ helped: true }).grade, 'silver');
+  assert.equal(sliceMedal({ wobble: 0.1 }).note, 'Crooked cut');
 });
 
 // Cook real (modeled) eggs to every temperature and check the medal never disagrees with the egg.
@@ -55,9 +60,9 @@ test('the bar uses exact temperatures even when the number rounds into gold', ()
 
 test('the title is only for four golds', () => {
   const gold = { grade: 'gold' };
-  assert.ok(allGold({ pour: gold, flame: gold, timing: gold, peel: gold }));
+  assert.ok(allGold({ pour: gold, flame: gold, timing: gold, slice: gold }));
   assert.ok(!allGold({ pour: gold, flame: gold, timing: gold }));
-  assert.ok(!allGold({ pour: gold, flame: gold, timing: gold, peel: { grade: 'silver' } }));
+  assert.ok(!allGold({ pour: gold, flame: gold, timing: gold, slice: { grade: 'silver' } }));
 });
 
 test('timing: the medal is the weaker of the pot and the ice', () => {

@@ -10,7 +10,7 @@ import { Eggs, EGG_COUNT } from './Eggs.jsx';
 import { Probe } from './Probe.jsx';
 import { Monitor } from './Monitor.jsx';
 import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
-import { allGold, flameMedal, MEDALS, peelMedal, timingMedal } from './medals.js';
+import { allGold, flameMedal, MEDALS, sliceMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
 import { BoilGauge, Director, LevelGauge, Pointers } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
@@ -200,7 +200,6 @@ export default function PotSpike() {
     game.audio.camera();
     if (step.id === 'pour') award('pour', game.pourResult);
     if (step.id === 'boil') award('flame', flameMedal(game.pot));
-    if (step.id === 'peel') award('peel', peelMedal(game.peel));
     const timer = setTimeout(
       () => {
         let next = STEPS[index + 1];
@@ -241,14 +240,14 @@ export default function PotSpike() {
       time: formatClock(e.time),
       lift: Math.round(e.liftF),
       liftF: e.liftF,
-      cut: Math.abs(e.offset) < 0.032 ? 'Even halves' : Math.abs(e.offset) < 0.07 ? 'Nearly even' : 'Uneven cut',
+      slice: sliceMedal({ wobble: e.wobble, offset: e.offset, helped: e.sliceHelped }),
       peak: Math.round(e.peak),
       pos: e.pos,
     };
     setResult(r);
     // Grade on opening so the first visible verdict already includes Timing.
     const timing = timingMedal({ goal, right: r.right, liftF: r.liftF, ice: e.ice });
-    setWon((old) => ({ ...old, timing }));
+    setWon((old) => ({ ...old, timing, slice: r.slice }));
     if (r.right) setRecords((old) => ({ ...old, [goal]: r.time }));
   };
 
@@ -436,7 +435,7 @@ export default function PotSpike() {
         <section className="sim-card is-result" aria-live="polite">
           <h2>{result.kind} · {result.time}</h2>
           <p className="sim-card-say">{result.why} {result.retry}</p>
-          <p className="sim-carry">{result.cut} · Lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
+          <p className="sim-carry">{result.slice.note} · Lift <b>{result.lift}°F</b> → peak <b>{result.peak}°F</b></p>
           <ul className="sim-won">
             {MEDALS.map(({ id, name }) => (
               <li key={id} title={won[id]?.note}>

@@ -13,11 +13,11 @@ import { THERMAL_GLSL, thermalUniforms, withThermal } from './thermal.js';
 const N = 18;
 const SCALE = 0.32; // same size as the eggs in Eggs.jsx
 const BARE = 0.965; // the egg under the shell is a little smaller
-const TAPS = 3; // the third tap cracks whatever is left
-const SPREAD = [1.05, 1.5, 4]; // how far the cracks run on each tap, as an angle in radians
+const TAPS = 6; // the last tap cracks whatever is left
+const SPREAD = [0.75, 0.9, 1.05, 1.25, 1.6, 4]; // how far the cracks run on each tap, as an angle in radians
 const LEFTOVERS = 3; // once this few are left, they fall off by themselves
 const REACH = Math.cos(0.8); // a swipe only lifts shell this close (an angle) to where the finger crossed
-const STRIPS = 4; // most strips one swipe can pull
+const STRIPS = 2; // most strips one swipe can pull
 const FLIGHT = 0.5;
 const LIFT = 0.13; // a piece hinges up off the egg before it lets go
 const THICK = 0.015; // real shell is thinner, but then you couldn't see its edge
@@ -410,7 +410,7 @@ export function Peel({ game }) {
       }
 
       if (c.auto && !game.moving && c.time > c.next) {
-        const i = c.phase === 'crack' ? (c.taps < TAPS ? c.taps * 5 + 3 : -1) : seeds.findIndex((_, k) => wants(k) && Math.abs(wrap(Math.atan2(seeds[k].x, seeds[k].z) + c.roll)) < 1.3);
+        const i = c.phase === 'crack' ? (c.taps < TAPS ? (c.taps * 7 + 3) % N : -1) : seeds.findIndex((_, k) => wants(k) && Math.abs(wrap(Math.atan2(seeds[k].x, seeds[k].z) + c.roll)) < 1.3);
         if (i >= 0) {
           if (c.phase === 'crack') crack(seeds[i]);
           else pull(i);
