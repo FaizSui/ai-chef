@@ -1,11 +1,13 @@
 // Volumes are fractions of the fill line. Water already in flight still counts.
 export const CAPACITY = 1.13;
+/** Judged once the player says they're done: how far from the line did they stop? */
 export function pourMedal(sent, helped) {
-  if (sent < 0.94) return null;
   if (helped) return { grade: 'silver', note: 'With help' };
-  if (sent >= 0.98 && sent <= 1.02) return { grade: 'gold', note: 'Right on the line!' };
-  if (sent <= 1.06) return { grade: 'silver', note: sent < 1 ? 'Just short' : 'Just over' };
-  return { grade: 'bronze', note: 'A little overflow' };
+  const off = sent - 1;
+  const by = `${Math.max(1, Math.round(Math.abs(off) * 100))}% ${off < 0 ? 'under' : 'over'} the line`;
+  if (Math.abs(off) <= 0.02 + 1e-9) return { grade: 'gold', note: 'Right on the line!' };
+  if (Math.abs(off) <= 0.06 + 1e-9) return { grade: 'silver', note: `Close: ${by}` };
+  return { grade: 'bronze', note: by.charAt(0).toUpperCase() + by.slice(1) };
 }
 
 // Integrate signed arcs so scrubbing the same short section cannot finish a lap.

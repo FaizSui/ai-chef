@@ -6,7 +6,7 @@ import { BOWL, FLOOR_Y, PLATE, POT_H, POT_Y, SURFACE_Y } from './dims.js';
 import { timingZone } from './medals.js';
 import { stir } from './cooking.js';
 import { Utensils } from './Utensils.jsx';
-import { iceTarget, settle, bathe } from './icebath.js';
+import { iceRate, iceTarget, iceZone, settle, bathe } from './icebath.js';
 import { BARE_SCALE, bareEgg } from './Peel.jsx';
 import { makeEggGeometry, makeEggMaterial } from './eggs.js';
 import { EGG_HEAT_GLSL, THERMAL, withThermal } from './thermal.js';
@@ -238,9 +238,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
       const e = game.eggs[game.focus];
       if (e?.ice && e.state === 'cooling') e.ice.auto = true;
     };
+    // out of the ice bath, scored on when it happened
     game.iceOut = () => {
       const e = game.eggs[game.focus];
-      if (e?.state !== 'cooling') return;
+      if (e?.state !== 'cooling' || !e.ice || e.ice.progress < 1) return;
+      e.ice.out = e.ice.t;
+      e.ice.zone = iceZone(e.ice, e.ice.t);
       settle(e.egg);
       e.state = 'ready';
       game.gesture = null;
@@ -342,6 +345,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         e.offset = THREE.MathUtils.clamp(offset, -0.102, 0.102);
       }
       game.gesture = { id: ev.pointerId, y: ev.clientY, distance: Math.min(126, size.height * 0.17, size.width * 0.29), start: e.pressure, egg: e };
+      return;
+    }
+    // stirred: now a tap takes it out, timed to the moment the finger goes down
+    if (game.step === 'ice' && e.state === 'cooling' && e.ice?.progress >= 1 && !game.moving) {
+      ev.stopPropagation();
+      game.iceOut();
       return;
     }
     if (game.step === 'ice' && e.state === 'cooling' && e.ice && !e.ice.auto && !game.moving && !game.gesture) {
@@ -480,12 +489,21 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             ice.progress = Math.min(1, Math.abs(ice.turn) / (3 * Math.PI));
             e.wander = [0.37 * Math.cos(ice.turn), 0.37 * Math.sin(ice.turn)];
           }
-          const next = ice.finish * ice.progress;
-          if (next > ice.t) {
-            heat(e.egg, next - ice.t, ICE_F);
-            ice.t = next;
+          if (ice.progress < 1) {
+            // stirring carries the bath up to shortly before the peak
+            const next = ice.stirred * ice.progress;
+            if (next > ice.t) {
+              heat(e.egg, next - ice.t, ICE_F);
+              ice.t = next;
+            }
+          } else {
+            if (game.gesture?.ice) game.gesture = null; // the stir is over; the next touch takes it out
+            ice.auto = false;
+            const passed = dt * iceRate(ice.t, ice);
+            ice.t += passed;
+            heat(e.egg, passed, ICE_F);
+            if (ice.t >= ice.end) game.iceOut(); // left too long: it comes out by itself
           }
-          if (ice.progress >= 1) game.iceOut();
         }
         floatInIce(e, t, dt);
       } else if (e.state === 'ready' && game.step === 'ice') {
@@ -507,7 +525,7 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
           e.result = judge(e.egg);
           e.state = 'open';
           e.pop = still ? 1 : 0;
-          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, offset: e.offset, peak: e.egg.max[0], pos: e.pos.clone() });
+          callback.current({ kind: 'result', result: e.result, time: e.time, liftF: e.liftF, ice: e.ice?.zone, offset: e.offset, peak: e.egg.max[0], pos: e.pos.clone() });
         }
       } else if (e.state === 'ready' || e.state === 'open') {
         // resting where it landed
@@ -595,11 +613,12 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
         const icing = game.step === 'ice' && Boolean(e.ice) && (e.state === 'cooling' || e.state === 'ready');
         tag.classList.toggle('is-shown', show || pulled);
         tag.classList.toggle('is-pulled', pulled);
-        tag.classList.toggle('is-aiming', (game.step === 'lift' && (e.state === 'water' || pulled)));
+        const timingIce = icing && e.ice.progress >= 1;
+        tag.classList.toggle('is-aiming', (game.step === 'lift' && (e.state === 'water' || pulled)) || timingIce);
         if (show) {
           v.p.copy(pos);
           v.p.y = game.step === 'lift' && e.state === 'water' ? pos.y + 0.36 : e.state === 'water' ? (inside ? pos.y + 0.3 : WATER_TOP + 0.1) : pos.y + 0.42;
-          if (icing) v.p.set(IN_BOWL[0], 1.02, IN_BOWL[2]);
+          if (icing && !timingIce) v.p.set(IN_BOWL[0], 1.02, IN_BOWL[2]);
           v.p.project(camera);
           tag.style.transform = `translate(-50%, -100%) translate(${((v.p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - v.p.y * 0.5) * size.height - game.above * size.height * 0.055).toFixed(1)}px)`;
           const chilling = e.state === 'cooling' || e.state === 'ready';
@@ -607,8 +626,17 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
             ? `Middle: ${Math.round(e.liftF)}°F → ${Math.round(e.egg.T[0])}°F`
             : `${Math.round(e.egg.T[0])}°F in the middle`;
           if (game.step === 'watch') tag.children[1].textContent = `White ${Math.floor(e.white)}°F · ${e.white >= 160 ? 'Firm' : e.white >= 140 ? 'Setting' : 'Raw'}`;
-          else if (icing) {
-            tag.firstChild.textContent = e.ice.progress >= 1 ? 'Chilled!' : 'Stir in circles';
+          else if (timingIce) {
+            const at = e.ice.out ?? e.ice.t;
+            const zone = iceZone(e.ice, at);
+            if (zone === 'gold' && !e.inBand && e.state === 'cooling') game.audio?.clink();
+            e.inBand = zone === 'gold';
+            tag.firstChild.textContent = `Middle: ${Math.round(e.liftF)}°F → ${Math.round(e.egg.T[0])}°F`;
+            tag.children[1].textContent = zone === 'gold' ? 'Gold!' : zone === 'silver' ? 'Close' : at < e.ice.near[0] ? 'Still warming' : 'Late';
+            tag.dataset.zone = zone;
+            aim(tag, e.ice, at, e.ice.stirred, e.ice.peakAt + 30 - e.ice.stirred);
+          } else if (icing) {
+            tag.firstChild.textContent = 'Stir in circles';
             tag.children[1].textContent = Math.floor(e.ice.progress * 100) + '%';
             tag.removeAttribute('data-zone');
           } else if (chilling) tag.children[1].textContent = `Shell ${Math.round(e.egg.T[ringCount])}°F`;

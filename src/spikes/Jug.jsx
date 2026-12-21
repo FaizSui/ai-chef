@@ -223,10 +223,14 @@ export function Jug({ game }) {
 
   useEffect(() => {
     game.pour = () => {
-      if (s.mode === 'home' && !game.pourResult && s.sent < 0.94) {
+      if (s.mode === 'home' && !game.pourResult && s.sent < 0.02) {
         s.mode = 'auto';
         s.helped = true;
       }
+    };
+    // the player decides when it's at the line; then it's judged
+    game.donePour = () => {
+      if (s.sent > 0.02 && !game.pourResult) s.finishing = true;
     };
     const release = () => {
       if (s.mode !== 'held') return;
@@ -278,8 +282,7 @@ export function Jug({ game }) {
     const extra = (0.035 + 0.15 * strength) * (1 + s.sent ** 3);
     s.tilt += (near * (pours + extra) - s.tilt) * (1 - Math.exp(-dt * 7));
     const limit = s.mode === 'auto' ? 1 : CAPACITY;
-    // The jug narrows toward the bottom, buying a beat for the release.
-    const rate = 1 - 0.58 * THREE.MathUtils.smoothstep(s.sent, 0.82, 0.97);
+    const rate = 1;
     const flow = near && s.sent < limit ? rate * THREE.MathUtils.clamp((s.tilt - pours) / 0.15, 0, 1) : 0;
     group.current.position.set(s.pos.x + s.away * 6, s.pos.y, s.pos.z);
     group.current.rotation.set(0, 0, s.tilt - THREE.MathUtils.clamp(s.vel.x * 0.035, -0.12, 0.12));
@@ -399,14 +402,19 @@ export function Jug({ game }) {
         s.spilled = true;
       }
       game.fill = Math.min(1, volume);
-      WATER_Y.value = THREE.MathUtils.lerp(FLOOR_Y + 0.006, SURFACE_Y, game.fill);
+      game.level = volume; // the real amount, past the line too
+      // the surface shows the real amount, so you can see it pass the line
+      WATER_Y.value = THREE.MathUtils.lerp(FLOOR_Y + 0.006, SURFACE_Y, volume);
     }
     if (s.sent >= limit && s.mode !== 'home') {
       s.mode = 'home';
       gl.domElement.style.cursor = '';
     }
-    if (s.mode === 'home' && !s.flight.length && !game.pourResult && s.sent >= 0.94) {
+    if (s.mode === 'home' && !s.flight.length && !game.pourResult && (s.finishing || (s.helped && s.sent >= 1))) {
       game.pourResult = pourMedal(s.sent, s.helped);
+    }
+    // after the judging, the rest of the recipe uses a pot filled to the line
+    if (game.pourResult && game.step !== 'pour' && game.fill !== 1) {
       game.fill = 1;
       WATER_Y.value = SURFACE_Y;
     }
@@ -414,7 +422,7 @@ export function Jug({ game }) {
   });
 
   const grab = (e) => {
-    if (game.step !== 'pour' || game.moving || s.mode !== 'home' || s.sent >= 0.94) return;
+    if (game.step !== 'pour' || game.moving || s.mode !== 'home' || s.finishing || game.pourResult || s.sent >= CAPACITY) return;
     e.stopPropagation();
     gl.domElement.setPointerCapture?.(e.pointerId);
     gl.domElement.style.cursor = 'grabbing';

@@ -65,6 +65,25 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
 }
 
 /** The bubble gauge, pinned to the front of the pot while you're keeping it gentle. */
+const TOP = 1.15; // the level gauge runs a little past the line, so you can see going over
+/** A level gauge beside the pot while pouring: the water rises in a tube next to a yellow fill line. */
+export function LevelGauge({ game, el }) {
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    const box = el.current;
+    if (!box) return;
+    const on = game.step === 'pour' && !game.moving;
+    box.classList.toggle('is-shown', on);
+    if (!on) return;
+    v.set(-1.85, POT_Y + 0.55, 0.3).project(camera);
+    const x = Math.max(34, (v.x * 0.5 + 0.5) * size.width); // on a narrow phone, keep it on screen
+    box.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${((0.5 - v.y * 0.5) * size.height).toFixed(1)}px)`;
+    box.style.setProperty('--level', `${(Math.min(TOP, game.level ?? game.fill) / TOP * 100).toFixed(2)}%`);
+    box.style.setProperty('--line', `${(100 / TOP).toFixed(2)}%`);
+  });
+  return null;
+}
+
 export function BoilGauge({ game, el }) {
   const at = useRef(0);
   const v = useMemo(() => new THREE.Vector3(), []);
@@ -125,7 +144,7 @@ export function Pointers({ game, kind, svg }) {
       return;
     }
     const egg = kind === 'egg' ? game.eggs.find((e) => e.state === 'home') : game.eggs[game.focus];
-    const busy = game.moving || (kind === 'stir' && (egg?.ice?.auto || egg?.state !== 'cooling')) || (game.step === 'peel' && (game.peel?.touched || egg?.state !== 'plated')) || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
+    const busy = game.moving || (kind === 'stir' && (egg?.ice?.auto || egg?.state !== 'cooling' || egg?.ice?.progress >= 1)) || (game.step === 'peel' && (game.peel?.touched || egg?.state !== 'plated')) || game.gesture || game.heatPointer !== null || game.autoHeat || game.eggs.some((e) => e.state === 'held' || e.path);
     el.classList.toggle('is-shown', Boolean(kind && egg && !busy));
     if (!kind || !egg || busy) return;
     const a = px(v.a.copy(egg.pos));

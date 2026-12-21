@@ -1,5 +1,9 @@
-// One complete stir advances the bath just beyond the middle's temperature
-// peak. The duration is independent of how fast a player can move their hand.
+// The ice bath: stir first, then a timing game. In ice the shell cools at once,
+// but heat stored inside keeps flowing into the middle, so the middle keeps
+// warming for a couple of minutes, peaks and only then cools. Stirring carries
+// the bath up to shortly before that peak, at a pace set by the stirring, not by
+// how fast a hand moves. Then gold is taking the egg out just after the peak:
+// the middle has stopped warming, so the cooking has stopped.
 
 import { createEgg, heat, ICE_F } from '../data/eggheat.js';
 
@@ -27,7 +31,17 @@ export function iceTarget(egg) {
       at = t;
     } else if (c.T[0] < peak - 0.5) break;
   }
-  return { peakAt: at, finish: at + 5 };
+  return { peakAt: at, stirred: Math.max(0, at - 110), band: [at, at + 15], near: [at - 20, at + 45], end: at + 120 };
+}
+
+export function iceZone({ band, near }, t) {
+  const inside = ([low, high]) => t >= low && t <= high;
+  return inside(band) ? 'gold' : inside(near) ? 'silver' : 'out';
+}
+
+/** Model seconds per real second while timing: quick at first, then steady while gold comes up. */
+export function iceRate(t, { peakAt }) {
+  return t < peakAt - 45 ? 80 : 50;
 }
 
 /**
@@ -43,8 +57,8 @@ export function settle(egg) {
   return egg;
 }
 
-// Start a later step with the same completed bath as the interactive cook.
+/** For tests and for starting at a later step: an ideal bath, out early in gold, then settled. */
 export function bathe(egg) {
-  heat(egg, iceTarget(egg).finish, ICE_F);
+  heat(egg, iceTarget(egg).band[0] + 5, ICE_F);
   return settle(egg);
 }

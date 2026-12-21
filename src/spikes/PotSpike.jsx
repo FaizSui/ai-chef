@@ -12,7 +12,7 @@ import { Monitor } from './Monitor.jsx';
 import { COUNT, GOALS, STEPS, judgeFor } from './guide.js';
 import { allGold, flameMedal, MEDALS, peelMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
-import { BoilGauge, Director, Pointers } from './Director.jsx';
+import { BoilGauge, Director, LevelGauge, Pointers } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
 import { Jug } from './Jug.jsx';
@@ -109,6 +109,7 @@ export default function PotSpike() {
   const bigRef = useRef(null);
   const arrow = useRef(null);
   const gauge = useRef(null);
+  const levelGauge = useRef(null);
 
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
@@ -246,7 +247,7 @@ export default function PotSpike() {
     };
     setResult(r);
     // Grade on opening so the first visible verdict already includes Timing.
-    const timing = timingMedal({ goal, right: r.right, liftF: r.liftF });
+    const timing = timingMedal({ goal, right: r.right, liftF: r.liftF, ice: e.ice });
     setWon((old) => ({ ...old, timing }));
     if (r.right) setRecords((old) => ({ ...old, [goal]: r.time }));
   };
@@ -345,6 +346,7 @@ export default function PotSpike() {
               }}
             />
             <BoilGauge game={game} el={gauge} />
+            <LevelGauge game={game} el={levelGauge} />
             <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : params.has('fps') && <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
@@ -363,6 +365,10 @@ export default function PotSpike() {
         <circle r="38" />
         <path markerEnd="url(#sim-head)" />
       </svg>
+      <div className="sim-level" ref={levelGauge} aria-hidden="true">
+        <i />
+        <span>Line</span>
+      </div>
       <div className="sim-boil" ref={gauge} aria-hidden="true">
         <i />
         <b />
@@ -416,11 +422,11 @@ export default function PotSpike() {
         <section className={`sim-say ${done && step.cheer ? 'is-done' : ''}`} key={step.id} aria-live="polite">
           <div>
             <h2>{done && step.cheer ? (typeof step.cheer === 'function' ? step.cheer(game) : step.cheer) : say}</h2>
-            <p>{step.why}</p>
+            <p>{typeof step.why === 'function' ? step.why(game) : step.why}</p>
           </div>
           {step.button && (
             <button type="button" className="sim-action" disabled={moving || done || (step.id === 'ice' && game.eggs[game.focus]?.ice?.auto) || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>
-              {step.button}
+              {typeof step.button === 'function' ? step.button(game) : step.button}
             </button>
           )}
         </section>
@@ -950,10 +956,10 @@ function PotMaterial() {
            vec3 inner = enamelColor(${ENAMEL}, sp);
            // water takes out more red the deeper you look through it
            inner *= mix(vec3(1.0), vec3(0.3, 0.66, 0.7), smoothstep(waterY + 0.01, waterY - 0.64, vLocal.y));
-           // a dashed line to fill to
-           float dash = smoothstep(0.1, 0.16, abs(fract(atan(vLocal.z, vLocal.x) * 5.73) - 0.5));
-           float mark = (1.0 - smoothstep(0.007, 0.012, abs(vLocal.y - ${(SURFACE_Y + 0.022).toFixed(3)}))) * dash;
-           inner = mix(inner, vec3(0.03, 0.16, 0.42), mark * 0.85);
+           // the line to fill to: a bold yellow band with dark edges, easy to read against the water
+           float fromLine = abs(vLocal.y - ${SURFACE_Y.toFixed(3)});
+           inner = mix(inner, vec3(0.02, 0.05, 0.08), 1.0 - smoothstep(0.024, 0.03, fromLine));
+           inner = mix(inner, vec3(1.0, 0.45, 0.012), 1.0 - smoothstep(0.017, 0.022, fromLine));
            // the flame has scorched the bottom of the pot a little
            vec3 red = vec3(${RED_LINEAR});
            float scorch = smoothstep(0.3, 0.0, vLocal.y) * (0.7 + 0.3 * vnoise3(vLocal * 7.0));

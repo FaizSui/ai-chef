@@ -2256,6 +2256,55 @@ button.button:disabled {
   opacity: 1;
 }
 
+/* the water level while pouring: a tube that fills, with the yellow line to stop at */
+.sim-level {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.sim-level.is-shown {
+  opacity: 1;
+}
+
+.sim-level i {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: clamp(120px, 20svh, 170px);
+  overflow: hidden;
+  border: 3px solid #0b1b1f;
+  border-radius: 15px;
+  background: rgba(11, 27, 31, 0.72) linear-gradient(to top, #6fd0e6 var(--level, 0%), transparent var(--level, 0%));
+}
+
+/* the fill line, drawn over the water so it never hides */
+.sim-level i::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: var(--line);
+  left: 0;
+  height: 4px;
+  background: #ffb21a;
+  box-shadow: 0 0 0 1.5px #0b1b1f;
+  transform: translateY(50%);
+}
+
+.sim-level span {
+  position: absolute;
+  bottom: var(--line);
+  left: calc(100% + 6px);
+  color: #ffb21a;
+  font-weight: 800;
+  font-size: 0.875rem;
+  transform: translateY(50%);
+}
+
 /* the bar: the gentle part fills with yellow as you hold it there */
 .sim-boil > i {
   position: relative;

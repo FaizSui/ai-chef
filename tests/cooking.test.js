@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPACITY, pourMedal, stir } from '../src/spikes/cooking.js';
 
-test('short pours resume, a narrow range earns gold, overflow is bronze', () => {
-  assert.equal(pourMedal(0.93), null);
+test('the pour is judged by how far from the line you stopped, either way', () => {
   assert.equal(pourMedal(1, true).grade, 'silver');
-  assert.deepEqual([0.94, 0.98, 1, 1.02, 1.06, CAPACITY].map((v) => pourMedal(v).grade),
-    ['silver', 'gold', 'gold', 'gold', 'silver', 'bronze']);
+  assert.deepEqual([0.9, 0.95, 0.98, 1, 1.02, 1.05, 1.1, CAPACITY].map((v) => pourMedal(v).grade),
+    ['bronze', 'silver', 'gold', 'gold', 'gold', 'silver', 'bronze', 'bronze']);
+  assert.match(pourMedal(0.95).note, /5% under/);
+  assert.match(pourMedal(1.1).note, /10% over/);
 });
 
 test('stir crosses the angle wrap both ways, can resume and stops at one and a half turns', () => {

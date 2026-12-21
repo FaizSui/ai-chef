@@ -44,13 +44,14 @@ export const STEPS = [
     id: 'pour', cheer: (g) => g.pourResult.note,
     say: (g) => {
       if (g.jug?.mode === 'auto') return 'Watch it rise to the line.';
-      if (g.jug?.sent >= 0.94 && g.jug.mode === 'home') return 'Last drops…';
-      if (g.jug?.sent >= 0.98) return g.jug.sent > 1.02 ? 'Over the line! Let go.' : 'Release now!';
-      if (g.jug?.mode === 'held') return g.jug.sent > 0.72 ? 'Ease back toward the rim.' : 'Move inward to pour faster.';
-      return g.fill > 0.02 ? 'A little more. Aim for the line.' : 'Drag the jug over the pot to pour.';
+      if (g.jug?.finishing) return 'Checking the line…';
+      if (g.jug?.mode === 'held') return 'Fill it up to the yellow line.';
+      return g.jug?.sent > 0.02 ? 'At the line? Press Done.' : 'Drag the jug over the pot to pour.';
     },
-    title: 'Fill the pot', button: 'Pour for me', press: (g) => g.pour(),
-    why: 'Let go just before the line. The last drops count.',
+    title: 'Fill the pot',
+    button: (g) => (g.jug?.sent > 0.02 || g.jug?.mode === 'held' ? 'Done pouring' : 'Pour for me'),
+    press: (g) => (g.jug?.sent > 0.02 ? g.donePour() : g.pour()),
+    why: 'Tilt more to pour faster. You can pour again before pressing Done.',
     shot: { yaw: 0.04, lift: 0.6, r: 7.3, up: 0.075, at: [0.6, 1.5, 0.1], tall: { r: 8.9, at: [0.4, 1.4, 0.5], up: 0.085 } }, arrow: 'jug', done: (g) => Boolean(g.pourResult),
   },
   {
@@ -96,9 +97,16 @@ export const STEPS = [
   },
   {
     id: 'ice', title: 'Cool it in ice water',
-    arrow: 'stir', say: () => 'Stir one and a half turns.', button: 'Stir for me', press: (g) => g.stir(),
-    cheer: 'Chilled and ready!',
-    why: 'Start on the egg. Either direction works.',
+    arrow: 'stir',
+    say: (g) => (focus(g)?.ice?.progress >= 1 ? 'Now tap the egg when the marker hits gold.' : 'Stir one and a half turns.'),
+    button: (g) => (focus(g)?.ice?.progress >= 1 ? 'Take it out' : 'Stir for me'),
+    press: (g) => (focus(g)?.ice?.progress >= 1 ? g.iceOut() : g.stir()),
+    cheer: (g) => {
+      const e = focus(g);
+      const rise = Math.round(e.egg.max[0]) - Math.round(e.liftF);
+      return rise > 0 ? `The middle warmed by ${rise}°F!` : 'The middle barely changed.';
+    },
+    why: (g) => (focus(g)?.ice?.progress >= 1 ? 'Heat inside still warms the middle. Gold is when it stops.' : 'Start on the egg. Either direction works.'),
     shot: { yaw: 0.34, lift: 0.6, r: 4.8, at: [2.6, 0.4, 0.1] }, done: (g) => focus(g)?.state === 'ready',
   },
   {

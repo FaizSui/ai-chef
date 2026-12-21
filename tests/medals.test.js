@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOIL_F, createEgg, heat, ICE_F, judge } from '../src/data/eggheat.js';
 import { GOALS } from '../src/spikes/guide.js';
-import { bathe, iceTarget, settle } from '../src/spikes/icebath.js';
+import { bathe, iceRate, iceTarget, iceZone, settle } from '../src/spikes/icebath.js';
 const settleCopy = (egg) => settle(egg);
 import { allGold, flameMedal, peelMedal, timingMedal, timingZone } from '../src/spikes/medals.js';
 
@@ -60,23 +60,39 @@ test('the title is only for four golds', () => {
   assert.ok(!allGold({ pour: gold, flame: gold, timing: gold, peel: { grade: 'silver' } }));
 });
 
-test('only the lift is timed', () => {
-  const liftF = GOALS.jammy.band[0];
-  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF }).grade, 'gold');
-  assert.equal(timingMedal({ goal: 'jammy', right: false, liftF }).grade, 'bronze');
+test('timing: the medal is the weaker of the pot and the ice', () => {
+  const liftF = (GOALS.jammy.band[0] + GOALS.jammy.band[1]) / 2;
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'gold' }).grade, 'gold');
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'silver' }).grade, 'silver');
+  assert.equal(timingMedal({ goal: 'jammy', right: true, liftF, ice: 'out' }).grade, 'bronze');
+  assert.equal(timingMedal({ goal: 'jammy', right: false, liftF, ice: 'gold' }).grade, 'bronze');
 });
 
-test('a full stir cools the middle just past its temperature peak', () => {
-  for (const [id, goal] of Object.entries(GOALS)) {
+test('ice: stirring stops short of the peak, then gold starts when the middle stops warming', () => {
+  for (const goal of Object.values(GOALS)) {
     const egg = createEgg('large');
     while (egg.T[0] < goal.band[0]) heat(egg, 0.1, BOIL_F);
     const target = iceTarget(egg);
-    assert.ok(target.peakAt > 90);
-    heat(egg, target.peakAt, ICE_F);
-    const peak = egg.T[0];
-    heat(egg, target.finish - target.peakAt, ICE_F);
-    assert.ok(egg.T[0] < peak);
-    assert.equal(judge(settle(egg)), id);
+    assert.ok(target.peakAt > 90 && target.stirred < target.near[0], goal.name);
+    heat(egg, target.stirred, ICE_F); // the stir
+    let t = target.stirred;
+    let last = egg.T[0];
+    let gold = 0;
+    let warning = 0;
+    const fps = 60;
+    while (t < target.end) {
+      const step = iceRate(t, target) / fps;
+      heat(egg, step, ICE_F);
+      t += step;
+      const zone = iceZone(target, t);
+      if (zone === 'gold') gold += 1 / fps;
+      else if (t < target.band[0]) warning += 1 / fps;
+      if (t < target.peakAt - 1) assert.ok(egg.T[0] >= last - 1e-9, `${goal.name}: cooled before the peak`);
+      if (zone === 'gold' && t > target.peakAt + 2) assert.ok(egg.T[0] < last, `${goal.name}: gold but still warming`);
+      last = egg.T[0];
+    }
+    assert.ok(gold > 0.22 && gold < 0.4, `${goal.name}: ${gold}s`);
+    assert.ok(warning > 1.2, `${goal.name}: only ${warning}s to get ready`);
   }
 });
 
@@ -86,7 +102,7 @@ test('ice: taking it out early or late never changes the yolk', () => {
       for (const out of [5, 60, 'end']) {
         const egg = createEgg('large');
         while (egg.T[0] < lift) heat(egg, 0.1, BOIL_F);
-        heat(egg, out === 'end' ? iceTarget(egg).peakAt + 120 : out, ICE_F);
+        heat(egg, out === 'end' ? iceTarget(egg).end : out, ICE_F);
         assert.equal(judge(settleCopy(egg)), id, `${goal.name}, lift ${lift}, out at ${out}`);
       }
     }
