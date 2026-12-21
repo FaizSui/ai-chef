@@ -192,8 +192,8 @@ export function Eggs({ game, tags, onEgg, start = {} }) {
 
   const home = (e) => {
     const [x, z] = homes(size.width / size.height)[e.i];
-    // on a phone there's no room for them until it's their turn
-    const wait = size.width / size.height < 1.1 && ['pour', 'boil'].includes(game.step) ? 7 : 0;
+    // off to the side until it's their turn, so there's only one thing to look at
+    const wait = ['pour', 'boil'].includes(game.step) ? 7 : 0;
     return [x - wait, z - 0.42 * game.above]; // from above, keep the row clear of the buttons
   };
   const fresh = (e) => Object.assign(e, { egg: createEgg('large'), before: null, flip: 0, wait: 0, white: 40, inBand: false, depth: 0, rough: false, offset: 0, bend: 0, lean: 0, sliceHelped: false, cut: 0, pressure: 0, split: 0, peeled: false, autoSplit: false, cracked: false, time: 0, result: null, pop: 1, log: [], ice: null, wander: null });

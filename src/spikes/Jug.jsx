@@ -214,7 +214,7 @@ export function Jug({ game }) {
     }),
     [] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const home = () => (tall ? s.t.set(1.0, MID, 2.2) : s.t.set(2.3, MID, 0.85));
+  const home = () => (tall ? s.t.set(0.82, MID, 2.2) : s.t.set(2.3, MID, 0.85));
   const onPlane = (out) => {
     s.ray.setFromCamera(pointer, camera);
     const { origin, direction } = s.ray.ray;
@@ -265,6 +265,10 @@ export function Jug({ game }) {
       target.x = THREE.MathUtils.clamp(target.x, 0.55, 3.4);
       const floor = THREE.MathUtils.lerp(OVER, MID + 0.12, THREE.MathUtils.smoothstep(target.x, 1.75, 2.3));
       target.y = THREE.MathUtils.clamp(target.y, floor, OVER + 0.5);
+    } else if (tall) {
+      // On a phone the jug lives in front of the burner. Clear the near rim
+      // along z so the desktop x constraint cannot push it off screen.
+      target.y = Math.max(target.y, OVER * (1 - THREE.MathUtils.smoothstep(s.pos.z, 0.55, 1.85)));
     } else {
       // on the way back, stay high until it's clear of the pot
       target.y = Math.max(target.y, OVER * (1 - THREE.MathUtils.smoothstep(s.pos.x, 1.4, 2.1)));

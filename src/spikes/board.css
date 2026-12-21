@@ -1,0 +1,444 @@
+/* The recipe board: a paper order ticket on a steel clip. */
+.sim-page {
+  --board: clamp(300px, 27vw, 390px);
+  --paper: #fff8e7;
+  --ink: #1d3f42;
+}
+
+.board {
+  position: absolute;
+  z-index: 5;
+  top: 53%;
+  left: clamp(18px, 2.4vw, 38px);
+  box-sizing: border-box;
+  width: calc(var(--board) - 24px);
+  max-height: calc(100svh - 118px);
+  padding: 32px 22px 22px;
+  border-radius: 4px 4px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 30px rgba(0, 24, 30, 0.34);
+  transform: translateY(-50%);
+  transition: opacity 0.22s ease;
+}
+
+.board::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 112px;
+  height: 27px;
+  border-radius: 6px;
+  background: linear-gradient(#6d7f84, #e9f0ec 24%, #a9b9b8 48%, #5b6d72 54%, #93a4a4 86%, #4a5b60);
+  box-shadow: 0 3px 5px rgba(20, 30, 30, 0.35);
+  transform: translateX(-50%);
+}
+
+.board::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 9px;
+  background: linear-gradient(135deg, var(--paper) 50%, transparent 51%) 0 0 / 14px 100%, linear-gradient(225deg, var(--paper) 50%, transparent 51%) 0 0 / 14px 100%;
+}
+
+.board header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 2px dashed #dccba8;
+}
+
+.board header svg {
+  flex: none;
+  width: 34px;
+}
+
+.board header div {
+  flex: 1;
+  min-width: 0;
+}
+
+.board header strong,
+.board header span {
+  display: block;
+  line-height: 1.2;
+}
+
+.board header strong {
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+.board header span {
+  color: #6b5a45;
+  font-size: 0.9375rem;
+}
+
+.board header b {
+  font-family: var(--loud);
+  font-size: 1.375rem;
+  font-weight: 400;
+  color: #b23b22;
+}
+
+.board-body {
+  max-height: calc(100svh - 250px);
+  margin: 0 -6px;
+  padding: 16px 6px 6px;
+  overflow: hidden auto;
+  animation: sim-fade-in 0.3s ease backwards;
+}
+
+.board h2 {
+  margin: 0;
+  font-family: var(--loud);
+  font-size: clamp(1.625rem, 2.15vw, 2.0625rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+
+.board p {
+  margin: 9px 0 0;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.sim-page .board .sim-action {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 18px;
+  padding: 11px 14px 13px;
+  font-size: 1.25rem;
+  white-space: normal;
+}
+
+/* "for me" buttons stay quiet, so doing it yourself is the obvious thing */
+.sim-page .board .sim-action[data-assist='true'] {
+  min-height: 44px;
+  padding: 9px 12px 10px;
+  background: #efe3c6;
+  box-shadow: 0 3px 0 #cdbb92;
+  color: #5a4a30;
+  font-size: 1.0625rem;
+}
+
+.board .board-idea {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #12555c;
+  color: #fff8e7;
+}
+
+.board-idea b {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--loud);
+  font-size: 1.375rem;
+  font-weight: 400;
+  color: var(--yolk);
+}
+
+/* the strip of thermometer */
+.strip {
+  margin: 16px 4px 0;
+}
+
+.sim-page .strip p {
+  position: relative;
+  width: max-content;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip .strip-now {
+  left: var(--now);
+  color: #b23b22;
+  transform: translateX(-50%);
+}
+
+.strip .strip-guess {
+  left: clamp(3.4rem, var(--guess), calc(100% - 3.6rem));
+  color: #12555c;
+  transform: translateX(-50%);
+}
+
+.strip div {
+  position: relative;
+  height: 34px;
+}
+
+.strip i {
+  position: absolute;
+  inset: 11px 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #d8462f var(--now), #e6d7b4 var(--now));
+}
+
+.strip i::before,
+.strip i::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
+.strip i::before {
+  top: -6px;
+  bottom: -2px;
+  left: var(--now);
+  background: #b23b22;
+}
+
+.strip i::after {
+  top: -2px;
+  bottom: -8px;
+  left: var(--guess);
+  background: #12555c;
+}
+
+.strip input {
+  position: absolute;
+  inset: 0;
+  width: calc(100% + 28px);
+  height: 34px;
+  margin: 0 -14px;
+  background: none;
+  cursor: grab;
+  appearance: none;
+}
+
+.strip input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  border: 4px solid #fff8e7;
+  border-radius: 50%;
+  background: #12555c;
+  box-shadow: 0 2px 6px rgba(0, 24, 30, 0.45);
+  appearance: none;
+}
+
+.strip input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 4px solid #fff8e7;
+  border-radius: 50%;
+  background: #12555c;
+}
+
+/* the result, on the same ticket */
+.board .sim-hint {
+  color: #b23b22;
+}
+
+.board .sim-won {
+  margin-top: 16px;
+}
+
+.sim-page .board .sim-goals button {
+  background: #fffdf6;
+  box-shadow: 0 4px 0 #d6c59d, inset 0 0 0 2px #e6d7b4;
+}
+
+.sim-page .board .sim-goals button.is-next {
+  box-shadow: 0 4px 0 #d6c59d, inset 0 0 0 3px var(--yolk);
+}
+
+.board .board-next {
+  padding-top: 12px;
+  border-top: 2px dashed #dccba8;
+}
+
+.sim-page .board .sim-relight {
+  border-color: #b7a479;
+  color: var(--ink);
+}
+
+/* the magnifying glass */
+.lens {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.lens.is-shown {
+  opacity: 1;
+}
+
+.lens > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #fff8e7;
+  stroke-width: 2.5;
+}
+
+.lens-glass {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.lens-glass canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 7px #cfdcdc, 0 0 0 9px #7f9294, 0 16px 26px 6px rgba(0, 24, 30, 0.4);
+}
+
+/* the handle, red like the spoon and the knife */
+.lens-glass i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 92%;
+  border-radius: 6px 6px 12px 12px;
+  background: linear-gradient(90deg, #a81710, #e2392c 35%, #c4221a);
+  transform-origin: 50% 0;
+  transform: translateX(-50%) rotate(-42deg);
+}
+
+.lens-glass p {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 50%;
+  width: max-content;
+  margin: 0;
+  color: #fff8e7;
+  font-size: 1.0625rem;
+  font-weight: 750;
+  transform: translateX(-50%);
+}
+
+/* make room for the board */
+.sim-page:is(.is-leaving, .is-moving) :is(.board, .lens) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (min-width: 821px) and (min-aspect-ratio: 11/10) {
+  .sim-page:not(.at-start) .sim-big {
+    left: var(--board);
+    font-size: min(7.4vw, 14svh);
+    pointer-events: none;
+  }
+
+  .sim-page:is(.at-watch, .at-lift) .sim-big {
+    font-size: min(5.8vw, 13svh);
+  }
+
+  .sim-page .sim-pop {
+    left: calc(50% + var(--board) / 2);
+  }
+}
+
+@media (max-width: 820px), (max-aspect-ratio: 11/10) {
+  .board {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 12px;
+    width: calc(100% - 24px);
+    max-height: 62svh;
+    padding: 16px 15px 12px;
+    transform: none;
+  }
+
+  .board::before {
+    top: -8px;
+    width: 76px;
+    height: 16px;
+  }
+
+  .board header {
+    gap: 8px;
+    padding-bottom: 7px;
+    border-bottom-width: 1px;
+  }
+
+  .board header svg {
+    width: 18px;
+  }
+
+  .board header span {
+    display: none;
+  }
+
+  .board header strong,
+  .board header b {
+    font-size: 1rem;
+  }
+
+  .board-body {
+    max-height: 52svh;
+    padding-top: 9px;
+  }
+
+  .board h2 {
+    font-size: 1.4375rem;
+  }
+
+  .board p {
+    margin-top: 5px;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+
+  .sim-page .board .sim-action {
+    min-height: 46px;
+    margin-top: 11px;
+    font-size: 1.125rem;
+  }
+
+  .board .board-idea {
+    margin-top: 9px;
+    padding: 8px 12px;
+  }
+
+  .strip {
+    margin-top: 8px;
+  }
+
+  /* the knob has to stay in reach while it's being turned */
+  .board-wide {
+    display: none;
+  }
+
+  /* beside the magnifying glass, not under it */
+  .sim-page.at-boil .sim-big {
+    top: 78px;
+    right: auto;
+    left: 16px;
+    font-size: 3.25rem;
+  }
+
+  .lens-glass p {
+    display: none;
+  }
+
+  .lens-glass canvas {
+    box-shadow: 0 0 0 5px #cfdcdc, 0 0 0 7px #7f9294, 0 10px 18px 4px rgba(0, 24, 30, 0.4);
+  }
+
+  .lens-glass i {
+    display: none;
+  }
+}

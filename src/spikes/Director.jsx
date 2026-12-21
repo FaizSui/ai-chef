@@ -52,14 +52,17 @@ export function Director({ game, shot: base, cut, onReady, onMove }) {
     const lift = THREE.MathUtils.lerp(c.now.lift, 1.24, above) - c.lean.y * 0.06 + Math.sin(t * 0.21 + 1) * 0.012 * drift;
     const fit = tall ? Math.min(1.68, size.height / size.width) * 0.94 : Math.max(1.14, Math.min(1.4, (1.65 * size.height) / size.width));
     const creep = 1 - 0.045 * (1 - Math.exp(-c.since / 5)) * drift; // keeps slowly pushing in
-    const r = THREE.MathUtils.lerp(c.now.r, Math.max(c.now.r, 6.9), above) * fit * creep;
+    // the recipe board takes the left side, except on the title and on phones
+    const dock = game.step !== 'start' && size.width > 820 && !tall ? Math.min(390, Math.max(300, size.width * 0.27)) : 0;
+    const widthFit = dock ? Math.max(1, (size.height * 1.04) / (size.width - dock)) : 1;
+    const r = THREE.MathUtils.lerp(c.now.r, Math.max(c.now.r, 6.9), above) * fit * creep * widthFit;
     const [x, y, z] = c.now.at;
     camera.position.set(x + Math.sin(yaw) * Math.cos(lift) * r, y + Math.sin(lift) * r, z + Math.cos(yaw) * Math.cos(lift) * r);
     camera.lookAt(x, y, z);
     // slide the picture over to leave room for the instructions
     const w = size.width;
     const h = size.height;
-    camera.setViewOffset(w, h, tall ? 0 : -w * c.now.side, h * c.now.up, w, h);
+    camera.setViewOffset(w, h, dock ? -dock / 2 : tall ? 0 : -w * c.now.side, dock ? h * (c.now.up - 0.055) : h * c.now.up, w, h);
   });
   return null;
 }
@@ -108,7 +111,7 @@ export function BoilGauge({ game, el }) {
   useFrame(({ camera, size }) => {
     const box = el.current;
     if (!box) return;
-    const on = game.step === 'boil' && !game.moving;
+    const on = game.step === 'boil' && !game.moving && game.lab === 'cook';
     box.classList.toggle('is-shown', on);
     if (!on) return;
     v.set(0, POT_Y + 0.5, 1.15).project(camera);

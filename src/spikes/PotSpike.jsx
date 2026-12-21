@@ -12,6 +12,8 @@ import { Monitor } from './Monitor.jsx';
 import { COUNT, GOALS, ORDER, STEPS, judgeFor, story } from './guide.js';
 import { allGold, flameMedal, MEDALS, sliceMedal, timingMedal } from './medals.js';
 import { Medal, MedalPop, MedalTray } from './Medal.jsx';
+import { Board, BoilLab } from './Board.jsx';
+import { Magnifier, MagnifierView } from './Magnifier.jsx';
 import { BoilGauge, Director, HalfLabels, LevelGauge, Pointers } from './Director.jsx';
 import { freshBoil, SOAKED, steady, stepBoil } from './boil.js';
 import { Table } from './Table.jsx';
@@ -111,6 +113,7 @@ export default function PotSpike() {
   const gauge = useRef(null);
   const levelGauge = useRef(null);
   const halves = useRef(null);
+  const lens = useRef(null);
 
   const [index, setIndex] = useState(FIRST);
   const [done, setDone] = useState(false); // this step is finished; the next shot is about to start
@@ -130,6 +133,7 @@ export default function PotSpike() {
   const misses = useRef({}); // how many times in a row each order came out too soon or too long
   const named = useRef(false); // carryover cooking gets its name once
   const [say, setSay] = useState('');
+  const [lab, setLab] = useState('cook'); // boiling: cook, then guess, test, found and done
   const [thermal, setThermal] = useState(FIRST > at('thermal') && FIRST < at('ice'));
   const [graph, setGraph] = useState(false);
   const [above, setAbove] = useState(params.get('above') === '1');
@@ -196,20 +200,22 @@ export default function PotSpike() {
   };
   game.step = step.id;
   game.target = GOALS[goal];
+  game.lab = lab;
+  const learning = step.id === 'boil' && ['guess', 'test', 'found', 'done'].includes(lab);
 
   // Finishing a step: a beat to enjoy it, then the camera moves on.
   useEffect(() => {
     if (!done || STILL) return undefined;
     game.audio.camera();
     if (step.id === 'pour') award('pour', game.pourResult);
-    if (step.id === 'boil') award('flame', flameMedal(game.pot));
+    if (step.id === 'boil' && game.replay) award('flame', flameMedal(game.pot));
     const timer = setTimeout(
       () => {
         let next = STEPS[index + 1];
         if (next.id === 'thermal' && game.replay) next = STEPS[index + 2]; // already learned it last time
         travel(next.id);
       },
-      { pour: 1050, lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: 900 }[step.id] ?? 600
+      { pour: 1050, lift: 0, open: 0, watch: 1050, ice: 1200, peel: 500, boil: game.replay ? 900 : 0 }[step.id] ?? 600
     );
     return () => clearTimeout(timer);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -221,6 +227,20 @@ export default function PotSpike() {
     if (line !== say) setSay(line);
     game.rate = game.moving || done ? 0 : (step.rate?.(game, goal) ?? 0);
     if (step.id === 'lift' && done) game.rate = 0;
+    if (step.id === 'boil' && !game.moving) {
+      // a gentle boil is the start of the experiment
+      if (lab === 'cook' && !game.replay && game.pot.hold >= 1) {
+        award('flame', flameMedal(game.pot));
+        game.autoBoil = false;
+        setHeat(0.45);
+        setLab('guess');
+      }
+      // long enough on High to see the number stay where it is
+      if (lab === 'test') {
+        game.highSince = game.heat >= 0.8 ? (game.highSince ?? performance.now()) : null;
+        if (game.highSince && performance.now() - game.highSince > 4200) setLab('found');
+      }
+    }
     if (!done && !game.moving && step.done?.(game)) setDone(true);
     const el = bigRef.current;
     if (el && (step.big === 'water' || step.big === 'clock')) {
@@ -276,9 +296,9 @@ export default function PotSpike() {
   // When the shot settles, keyboard players can act without tabbing through the header.
   useEffect(() => {
     if (moving || done || step.id === 'start') return;
-    const action = document.querySelector('.sim-say button:enabled, .sim-thermal.is-spotlit, .sim-goals button');
+    const action = document.querySelector('.board .sim-action:enabled, .sim-thermal.is-spotlit, .sim-goals button');
     if (action && !document.activeElement?.matches('input, .sim-sound:focus-visible')) action.focus({ preventScroll: true });
-  }, [step.id, moving, done]);
+  }, [step.id, moving, done, lab]);
   // Back to a cold pot, for another try at the flame medal.
   const relight = () => {
     game.audio.press();
@@ -307,6 +327,7 @@ export default function PotSpike() {
   const level = heat < 0.06 ? 'Off' : heat < 0.43 ? 'Simmer' : heat < 0.8 ? 'Boil' : 'Rolling boil';
   const numbers = step.big === 'water' || step.big === 'clock';
   const playing = step.title;
+  const label = typeof step.button === 'function' ? step.button(game) : (step.button ?? '');
   const missed = result && !result.right; // same order again, while it's fresh
   const nextUp = missed ? goal : ORDER.find((id) => !records[id]);
 
@@ -365,7 +386,8 @@ export default function PotSpike() {
             <BoilGauge game={game} el={gauge} />
             <HalfLabels game={game} el={halves} />
             <LevelGauge game={game} el={levelGauge} />
-            <Pointers game={game} kind={done ? null : step.arrow} svg={arrow} />
+            <MagnifierView game={game} el={lens} />
+            <Pointers game={game} kind={done || lab === 'guess' || lab === 'found' ? null : step.arrow} svg={arrow} />
             {CAPTURE ? <CaptureDirector heatRef={heatRef} onDone={setSheet} /> : params.has('fps') && <FpsMeter target={fpsRef} quality={quality} />}
           </Suspense>
           <Post quality={quality} />
@@ -445,23 +467,28 @@ export default function PotSpike() {
       )}
 
       {playing && (
-        <section className={`sim-say ${done && step.cheer ? 'is-done' : ''}`} key={step.id} aria-live="polite">
-          <div>
-            <h2>{done && step.cheer ? (typeof step.cheer === 'function' ? step.cheer(game) : step.cheer) : say}</h2>
-            <p>{typeof step.why === 'function' ? step.why(game) : step.why}</p>
-          </div>
-          {step.button && (
-            <button type="button" className="sim-action" disabled={moving || done || (step.id === 'ice' && game.eggs[game.focus]?.ice?.auto) || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>
-              {typeof step.button === 'function' ? step.button(game) : step.button}
-            </button>
+        <Board goal={goal} index={index} name={step.id + (learning ? lab : '')}>
+          {learning ? (
+            <BoilLab game={game} phase={lab} go={setLab} next={() => setLab('done')} />
+          ) : (
+            <>
+              <h2>{done && step.cheer ? (typeof step.cheer === 'function' ? step.cheer(game) : step.cheer) : say}</h2>
+              <p>{typeof step.why === 'function' ? step.why(game) : step.why}</p>
+              {step.button && (
+                <button type="button" className="sim-action" data-assist={/for me$/.test(label)} disabled={moving || done || (step.id === 'ice' && game.eggs[game.focus]?.ice?.auto) || (step.id === 'watch' && game.autoHeat) || (step.id === 'boil' && game.autoBoil)} onClick={() => (game.audio.press(), step.press(game))}>
+                  {label}
+                </button>
+              )}
+            </>
           )}
-        </section>
+        </Board>
       )}
+      <Magnifier el={lens} />
 
       {step.id === 'result' && result && (
-        <section className="sim-card is-result" aria-live="polite">
-          <h2>{result.kind} · {result.time}</h2>
-          <p className="sim-card-say">{result.story ? result.story.say : `${result.why} ${result.retry}`}</p>
+        <Board goal={goal} index={0} name="result">
+          <h2>{result.kind}, {result.time}</h2>
+          <p>{result.story ? result.story.say : `${result.why} ${result.retry}`}</p>
           {result.story?.hint && <p className="sim-hint">{result.story.hint}</p>}
           <ul className="sim-won">
             {MEDALS.map(({ id, name }) => (
@@ -478,7 +505,7 @@ export default function PotSpike() {
               Retry flame
             </button>
           )}
-          <p className="sim-card-why">
+          <p className="board-next">
             {missed ? `Try ${GOALS[goal].name.toLowerCase()} again.` : nextUp ? `Next order: ${GOALS[nextUp].name.toLowerCase()}, with a ${GOALS[nextUp].want}.` : 'You cooked all three. Cook any egg again.'}
           </p>
           <div className="sim-goals">
@@ -490,7 +517,7 @@ export default function PotSpike() {
               </button>
             ))}
           </div>
-        </section>
+        </Board>
       )}
 
       <aside className="sim-side">
